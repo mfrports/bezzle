@@ -58,7 +58,10 @@ mfrports/bezzle-web --workflow Deploy`): runs queue one at a time, and a newer p
 a waiting one, so the newest run carries every release's feed. Once the feeds offer the version and
 bezzle.ch serves the files at their full length, tag the commit as the script's message says
 (1.5.1, 2026-11-08: a deploy hung on its live check, since fixed with time limits in bezzle-web
-b559a45).
+b559a45). A run whose "Put it on bezzle.ch" step goes past about 3 minutes (it takes 1 to 2 with a
+new zip) has hung at One.com: `gh run cancel <id> -R mfrports/bezzle-web`, then `gh run rerun <id>`
+(1.9.6, 2026-12-01: 13 minutes stuck, then 1.5 on the second attempt). Files go up under temporary
+names, so a cancelled upload leaves nothing half written.
 
 How to write the notes: for the people who use Bezzle, not for developers. Say what they can do now
 and why it matters, benefit first. Only what really shipped. Quiet and plain, no exclamation marks,

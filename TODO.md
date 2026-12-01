@@ -635,3 +635,16 @@ The tab covered by the window's paper with Bezzle's mark pressed into it while t
   Not measured against 1.9.4 (Marc's numbers are in his pull requests). The Mac was notarized with
   `harness-notary`, which was back; the Windows installers are the dry run's, not run, and no
   installed 1.9.4 was seen taking the update.
+
+- **1.9.6 as released, not watched** (2026-12-01, the Mac and Windows from 8db5399: MarcDietschi's
+  pull requests #9, #10 and #11, Windows alone). The whole Mac suite one test at a time (2,249
+  tests) on the three merged together, whose tree main has. Built in the VM and tried in a Debug
+  copy over the AI server: Wander Night opened in 0.9 s with every ping answered; a design in a
+  synced folder made 192 artboards and 10,400 layers opened in 5.3 s while 18 of 18 pings were
+  answered (median 4 ms); its tab's × mid-open closed it with nothing installed; two replicas in
+  a synced folder (`BEZZLE_SYNCED_FOLDER`, `BEZZLE_REPLICA`) each saw the other's layer; a .fig
+  came in with its report; a second start handed its design over in 63 ms; the Explorer picture
+  was drawn by the worker after closing (0.4 to 1.9 s) and after a quit 447 ms long. Not measured
+  against 1.9.5 (Marc's numbers are in his pull requests). The Mac was notarized with
+  `harness-notary`; the Windows installers are the dry run's, not run, and no installed 1.9.5
+  was seen taking the update.
