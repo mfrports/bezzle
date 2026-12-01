@@ -564,14 +564,10 @@ The tab covered by the window's paper with Bezzle's mark pressed into it while t
 
 ## Housekeeping
 
-- **Windows draws an open design's picture for Explorer on the UI thread** as it closes and
-  every so often while it is worked on (`DesignSession.makePreview`, `WindowsCore.writePreview`);
-  the Mac draws it in the background (`DesignPreview.making`). MarcDietschi's draft pull request #9
-  moves it into a worker process, left open on 2026-11-24 at his word: with the design listed on
-  Home, closing it was slower than before (1,922 ms against 1,665) and Home's worker drew the same
-  picture again. It needs to agree with Home's worker from #2 (`HomePreviews`) on who makes a
-  package's picture, and it changes quitting (previews get up to three more seconds; a start
-  meanwhile waits for the old copy).
+- **Windows still draws a shared design's picture for Explorer on the UI thread** (one in a synced
+  folder or shared by link, `WindowsCore.writePreview`): since #9 (2026-12-01) only a local saved
+  package's is drawn in a worker process (`SavedPreviews`), as the worker reads the file, not the
+  live shared state. Quitting waits up to three seconds for that worker.
 
 - **The Export sheet closes by itself** once every file is written, and stays only to say what
   could not be made (2026-11-16, both `ExportSheet.swift`). On the Mac built, not tried in a
