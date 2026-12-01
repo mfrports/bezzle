@@ -35,6 +35,36 @@ A release with nothing to show (a fix) gets a title and a lede, no list. No dash
 in any language. Comments like this one are ignored.
 -->
 
+## 1.9.6 · 2026-12-01
+
+### en: Large designs open on Windows without holding up Bezzle.
+
+While a big design opens on a PC, Bezzle stays with you. You can go to another tab or close the one that is opening, and an AI assistant connected to Bezzle keeps working.
+
+- **Shared designs open much sooner on Windows.** Bezzle reads everyone’s changes to a shared design in a fraction of the time, so a large one can open in about a third of the time.
+- **Closing a design on Windows is quicker.** The picture Explorer shows of it is now drawn in the background, so you can go on sooner.
+
+### de: Große Designs öffnen sich unter Windows, ohne Bezzle aufzuhalten.
+
+Während sich auf einem PC ein großes Design öffnet, bleibt Bezzle für dich da. Du kannst zu einem anderen Tab wechseln oder den Tab schließen, der sich gerade öffnet, und ein mit Bezzle verbundener KI-Assistent arbeitet weiter.
+
+- **Geteilte Designs öffnen sich unter Windows viel früher.** Bezzle liest die Änderungen aller an einem geteilten Design in einem Bruchteil der Zeit. Ein großes ist so in etwa einem Drittel der Zeit offen.
+- **Ein Design schließen geht unter Windows schneller.** Das Bild, das der Explorer davon zeigt, entsteht jetzt im Hintergrund. So kannst du früher weitermachen.
+
+### fr: Les grands designs s’ouvrent sous Windows sans retenir Bezzle.
+
+Pendant qu’un grand design s’ouvre sur un PC, Bezzle reste à ta disposition. Tu peux passer à un autre onglet ou fermer celui qui s’ouvre, et un assistant IA connecté à Bezzle continue de travailler.
+
+- **Les designs partagés s’ouvrent bien plus tôt sous Windows.** Bezzle lit les modifications de chacun sur un design partagé en une fraction du temps. Un grand design peut ainsi s’ouvrir en environ un tiers du temps.
+- **Fermer un design est plus rapide sous Windows.** L’image que l’Explorateur en montre est maintenant dessinée en arrière-plan, et tu peux continuer plus tôt.
+
+### it: Su Windows i design grandi si aprono senza trattenere Bezzle.
+
+Mentre su un PC si apre un design grande, Bezzle resta a tua disposizione. Puoi passare a un altro pannello o chiudere quello che si sta aprendo, e un assistente IA collegato a Bezzle continua a lavorare.
+
+- **Su Windows i design condivisi si aprono molto prima.** Bezzle legge le modifiche di tutti a un design condiviso in una frazione del tempo. Un design grande può così aprirsi in circa un terzo del tempo.
+- **Su Windows chiudere un design è più rapido.** L’immagine che Esplora file ne mostra ora viene disegnata in background, così puoi continuare prima.
+
 ## 1.9.5 · 2026-11-24
 
 ### en: Resizing with Shift keeps the corners in proportion.
