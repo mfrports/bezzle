@@ -329,6 +329,8 @@ struct BezzleCommands: Commands {
                 .disabled(store?.canRemoveBackground != true)
             Button("Restore Background") { store?.restoreBackground() }
                 .disabled(store?.canRestoreBackground != true)
+            Button(DocumentStore.splitting) { store?.splitPictures() }
+                .disabled(store?.canSplitPicture != true)
             Button(DocumentStore.vectorizing) { store?.vectorize() }
                 .disabled(store?.canVectorize != true)
             Divider()

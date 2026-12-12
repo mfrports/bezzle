@@ -108,10 +108,11 @@ enum CanvasMenus {
                     if placing { store.editingPicture = nil } else { store.editPicture() }
                 }]
             }
-            if store.canRemoveBackground || store.canRestoreBackground || store.canVectorize {
+            if store.canRemoveBackground || store.canRestoreBackground || store.canSplitPicture || store.canVectorize {
                 if !picture { entries.append(.separator) }
                 if store.canRemoveBackground { entries.append(.item("Remove Background") { store.removeBackground() }) }
                 if store.canRestoreBackground { entries.append(.item("Restore Background") { store.restoreBackground() }) }
+                if store.canSplitPicture { entries.append(.item(DocumentStore.splitting) { store.splitPictures() }) }
                 if store.canVectorize { entries.append(.item(DocumentStore.vectorizing) { store.vectorize() }) }
             }
             if nodes.count == 1, store.vector(of: nodes[0].id) != nil {

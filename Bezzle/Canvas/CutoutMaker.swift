@@ -40,6 +40,8 @@ nonisolated enum CutoutMaker {
         case noSubject
         /// Nothing stands out where it was picked.
         case nothingPicked
+        /// What stands out is all there is, with nothing behind it to fill in (`BackgroundMaker`).
+        case noBackground
     }
 
     /// How the work is done. The defaults are what measured best.

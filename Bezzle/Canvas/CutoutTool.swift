@@ -9,6 +9,8 @@ import AppKit
 /// Once the cutout is made, the line pulls tight, runs solid round the subject once, and what it
 /// cut off drops away from under the subject, which is left standing on whatever is behind it.
 /// Given up, or with nothing found, the line slackens back to the frame and goes.
+/// A picture being split in its subject and its background is worked on the same way, and then
+/// nothing drops away: the subject is lifted off for a moment, its background whole behind it.
 ///
 /// Placing a cut-out picture (double-click it), its background shows faintly inside the layer too,
 /// so what was dropped can be seen. The subjects kept are traced faintly in pencil, and each lights
@@ -63,6 +65,9 @@ final class CutoutTool {
         /// Whether its picture was cut out already: other subjects picked in a picture being
         /// placed, which `picking` shows.
         let again: Bool
+        /// Whether it is split, its subject to be lifted off; and the background made for that.
+        let splitting: Bool
+        var background: String?
         /// The line, and what of the layer it was laid for.
         var loop: CutoutLoop?
         var laid = ""
@@ -76,7 +81,7 @@ final class CutoutTool {
         var outline: [[CGPoint]] = []
         /// The layer as it shows whole, and as it will with its cutout: drawn away from the main
         /// thread while the line pulls tight, so the cut itself takes no time. `after` is the
-        /// layer they were drawn for.
+        /// layer they were drawn for. Split, `whole` is the background alone.
         var whole: CGImage?
         var left: CGImage?
         var after: Node?
@@ -99,12 +104,13 @@ final class CutoutTool {
         let now = CACurrentMediaTime()
         for (id, work) in store.cuttingOut {
             if runs[id] == nil || runs[id]?.over == true, let look = look(id) {
-                runs[id] = Run(look: look, before: look.node, began: now, again: look.image.cutout != nil, drawn: now)
+                runs[id] = Run(look: look, before: look.node, began: now, again: look.image.cutout != nil && !work.splitting,
+                               splitting: work.splitting, drawn: now)
             }
             guard var run = runs[id] else { continue }
             if let look = look(id) { run.look = look }
             if !run.again {
-                lay(&run, found: work.found, made: work.made, now)
+                lay(&run, found: work.found, made: work.made ?? run.before.fill.image?.cutout, now)
                 if run.made == nil, work.pace.ended != nil {
                     run.made = (now, run.tight)
                     if let data = work.made?.outline {
@@ -112,14 +118,22 @@ final class CutoutTool {
                         run.outline = Self.lines(of: outline)
                         run.turn = outline.boundingBoxOfPath.midX < 0.5 ? 1 : -1
                     }
-                    prepare(id, &run, cutout: work.made, scale: scale)
+                    run.background = work.background
+                    if !run.splitting || liftable(id, run.look) { prepare(id, &run, cutout: work.made, scale: scale) }
                 }
             }
             runs[id] = run
         }
         for (id, run) in runs where !run.over && store.cuttingOut[id] == nil {
             let image = store.node(id)?.fill.image
-            if image?.cutout != nil, image?.shown != run.before.fill.image?.shown {
+            if run.splitting {
+                // Split, its background is in the design now.
+                if let background = run.background, store.doc.allNodes.contains(where: { $0.fill.image?.asset == background }) {
+                    runs[id]?.cut = (now, store.node(id)?.frame.size == run.before.frame.size ? run.left : nil)
+                } else {
+                    runs[id]?.slack = (now, run.tight)
+                }
+            } else if image?.cutout != nil, image?.shown != run.before.fill.image?.shown {
                 // What was drawn ahead holds only for the layer as it then was.
                 let node = store.node(id), same = node?.fill == run.after?.fill && node?.frame.size == run.after?.frame.size
                 if !same || run.whole == nil || run.left == nil { runs[id]?.whole = nil }
@@ -196,12 +210,12 @@ final class CutoutTool {
             dashes = CGFloat(1 - along)
             solid = 1
             if let cut = run.cut {
-                let t = (now - cut.at) / CutoutMotion.drop
+                let t = (now - cut.at) / (run.splitting ? CutoutMotion.lift : CutoutMotion.drop)
                 guard t < 1 else { return false }
                 along = 1
                 dashes = 0
                 solid = CGFloat(max(0, 1 - t * 1.6))
-                dropping(run, look, t, ctx)
+                if run.splitting { lifting(run, look, t, ctx) } else { dropping(run, look, t, ctx) }
             }
         } else if let working {
             // Closing in as the work goes on, eased after what is done so no step of it jumps.
@@ -299,6 +313,51 @@ final class CutoutTool {
         }
     }
 
+    /// Whether a subject lifted off can be shown over the canvas and be all there is to see: not
+    /// with something lying over the layer, or drawn over its picture, which it would hide.
+    private func liftable(_ id: UUID, _ look: Look) -> Bool {
+        let n = look.node
+        guard n.opacity >= 1, n.blend == nil, n.blur?.on != true, n.transform3D == nil, n.innerShadows.isEmpty,
+              !n.borders.contains(where: { $0.position != .outside }), var path = store.doc.path(of: id) else { return false }
+        let bounds = look.frame.insetBy(dx: -1, dy: -1)
+        while let at = path.indices.last {
+            let parent = path.parent
+            let siblings = parent.map { store.doc[$0].children } ?? store.doc.nodes
+            for above in siblings.dropFirst(at + 1) where !above.hidden {
+                if let frame = store.doc.absoluteFrame(of: above.id), frame.intersects(bounds) { return false }
+            }
+            guard let parent else { break }
+            path = parent
+        }
+        return true
+    }
+
+    /// The subject lifted off its background and laid back, `t` of the way: up the screen a
+    /// little however the layer is turned, its shadow falling on what was behind it.
+    private func lifting(_ run: Run, _ look: Look, _ t: Double, _ ctx: CGContext) {
+        guard let behind = run.whole, let subject = run.cut?.left else { return }
+        let size = look.frame.size
+        let up = Self.inOut(min(1, t / 0.42)) * (1 - Self.inOut(max(0, (t - 0.5) / 0.5)))
+        let lifted = CGSize(width: 0, height: -CutoutMotion.rise * up).applying(look.toView.inverted())
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        ctx.concatenate(look.toView)
+        ctx.addPath(Renderer.outline(of: look.node))
+        ctx.clip(using: look.node.evenOdd == true ? .evenOdd : .winding)
+        ctx.interpolationQuality = .high
+        func show(_ image: CGImage) {
+            ctx.saveGState()
+            ctx.translateBy(x: 0, y: size.height)
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.draw(image, in: CGRect(origin: .zero, size: size))
+            ctx.restoreGState()
+        }
+        show(behind)
+        ctx.translateBy(x: lifted.width, y: lifted.height)
+        Renderer.setShadow(Shadow(on: true, color: RGBA(r: 0, g: 0, b: 0, a: 0.4 * up), x: 0, y: 6 * up, blur: 14 * up), in: ctx)
+        show(subject)
+    }
+
     /// Has the layer drawn as it shows whole and as it will with `cutout`, away from the main
     /// thread, while the line pulls tight and the cut runs round. Drawing them reads the cutout
     /// at the size the canvas will ask for, so that is ready too.
@@ -308,8 +367,13 @@ final class CutoutTool {
         var after = before
         after.fill.image?.cutout = cutout
         run.after = after
-        Task.detached(priority: .userInitiated) { [weak self, after] in
-            let whole = Sent(Self.picture(of: before, zoom: zoom, scale: scale, assets: assets))
+        var first = before
+        if let background = run.background {
+            first.fill.image?.asset = background
+            first.fill.image?.cutout = nil
+        }
+        Task.detached(priority: .userInitiated) { [weak self, after, first] in
+            let whole = Sent(Self.picture(of: first, zoom: zoom, scale: scale, assets: assets))
             let left = Sent(Self.picture(of: after, zoom: zoom, scale: scale, assets: assets))
             await MainActor.run {
                 guard let self, self.runs[id]?.began == began, self.runs[id]?.cut == nil else { return }

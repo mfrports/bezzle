@@ -256,6 +256,21 @@ outlines and looks. What is left:
 - **For Erik:** the glow layer of the web page design Erik imported on 2026-11-13 was recorded before the recorder was
   fixed (2026-11-13); importing it again gives the fixed recording.
 
+## Split Subject and Background
+
+In the Mac app since 2026-12-12 (`Bezzle/Store/SplitOperations.swift`, `Packages/Inpainter/README.md`).
+
+- **Windows does not have it.** The engine is plain Swift and takes the network as a closure, but
+  Windows needs the network in ONNX (`Scripts/background-fill/lama.py` has no Fourier transforms left
+  in it, so it should export), a home for it beside the subject matte, and the operation, the menu
+  entries and the card's button over there. Nothing of it was tried. A design split on a Mac
+  holds plain pictures alone, so it should open there as any other, which was not tried either.
+- **A shadow well away from the subject stays** in the background, as does a reflection: nothing
+  finds them. What touches the subject goes with it (the hole is 1.1 % of the picture larger).
+- **Something half behind the subject** ends in a ragged edge where the subject was (a second animal
+  behind the first), and soft folds come out busier than they were.
+- There is no way yet to say "fill this anew" or to paint where it should be filled.
+
 ## Vectorize
 
 Worked on 2026-11-14 (`Packages/Vectorizer/README.md` has the measures): colours that run become

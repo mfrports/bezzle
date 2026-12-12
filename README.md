@@ -8,7 +8,7 @@ Start here to find how anything is done. Each part has its own document; this pa
 
 Bezzle's own code is under the MIT license (`LICENSE`). Code vendored from others keeps its own
 license, kept beside it (`Packages/WebP`, `Packages/Shaders`, `Web/Sources/LZFSE`,
-`Scripts/subject-matte`), and the apps credit it (`Bezzle/Credits.rtf`, `Windows/Credits/`). The
+`Scripts/subject-matte`, `Scripts/background-fill`), and the apps credit it (`Bezzle/Credits.rtf`, `Windows/Credits/`). The
 repository is open to read, fork and report issues on; changes to it are made by its author alone,
 so pull requests are not taken.
 
@@ -23,9 +23,11 @@ so pull requests are not taken.
 | `Relay/` | The Cloudflare relay that shared designs and live co-working go through. `README.md`, `SHARING.md` |
 | `Packages/WebP/` | libwebp, vendored, for WebP export |
 | `Packages/Vectorizer/` | Vectorize's engine: a picture traced into shapes, in plain Swift (the Mac app and Windows build it in). Its own tests and a command line that measures it. `README.md` |
+| `Packages/Inpainter/` | Split Subject and Background's engine: what was behind a subject, filled in from the rest of the picture, in plain Swift (the Mac app builds it in). Its own tests and a command line. `README.md` |
 | `Packages/Shaders/` | Shader fills' engine: a website's WebGL GLSL turned into Metal on the Mac and Direct3D 11 on Windows (glslang and SPIRV-Cross, vendored) and a recorded WebGL frame drawn into a picture or a texture. Its own tests. `README.md` |
 | `Scripts/release.sh` | The Mac release. `Scripts/release-windows.sh`: the Windows release. `Scripts/release/`: the notes parser and the Windows feed writer |
 | `Scripts/subject-matte/` | Makes Remove Background's model (git-ignored, too large for git) for the Mac and for Windows. `README.md` |
+| `Scripts/background-fill/` | Makes the model that plans what was behind a subject (git-ignored, 50 MB). `README.md` |
 | `RELEASE_NOTES.md` | Every version's notes in English, German, French and Italian; the releases read them |
 | `TODO.md` | What is known to be left: missing, unfinished or unchecked, by area |
 | `AppStore/screenshots-src/` | Sources of the website's screenshots (the App Store version itself is gone) |
@@ -44,6 +46,8 @@ so pull requests are not taken.
 | Deploy or test the sharing relay | `Relay/README.md` |
 | Publish the browser viewer | `Web/README.md` › Hosting |
 | Make Remove Background's model | `Scripts/subject-matte/README.md` |
+| Make the model Split Subject and Background uses | `Scripts/background-fill/README.md` |
+| Work on how backgrounds are filled in | `Packages/Inpainter/README.md` |
 | Work on Vectorize's engine, and measure it | `Packages/Vectorizer/README.md` |
 | Work on the shader engine, measure it, update glslang or SPIRV-Cross | `Packages/Shaders/README.md` |
 | Test the Mac updater without a release | `CLAUDE.md` › Testing the updater |
@@ -58,8 +62,10 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild test -projec
   -scheme Bezzle -destination 'platform=macOS' -derivedDataPath <scratch>/dd -resultBundlePath <scratch>/t.xcresult -quiet
 ```
 
-- **Remove Background's model**, `Bezzle/Canvas/BiRefNet.mlpackage`, is git-ignored: a fresh clone
-  makes it once with `Scripts/subject-matte/make.sh` (the release takes it from the working tree).
+- **The two models**, `Bezzle/Canvas/BiRefNet.mlpackage` (Remove Background) and
+  `Bezzle/Canvas/LaMa.mlpackage` (Split Subject and Background), are git-ignored: a fresh clone makes
+  them once with `Scripts/subject-matte/make.sh` and `Scripts/background-fill/make.sh` (the release
+  takes them from the working tree).
 - **Reading a failure:** Swift Testing's details are not in xcodebuild's output; read them with
   `xcrun xcresulttool get test-results tests --path <t.xcresult>` (with the same `DEVELOPER_DIR`).
   When every test says "Crash: Bezzle", one test trapped: the newest
@@ -732,7 +738,7 @@ work. To prove a move leaves the Mac unchanged:
 
 - `BezzleTests/ParityTests.swift` drives the canvas tools through real events and writes each step to
   `$TMPDIR/bezzle-parity.txt`. Run it in a `git worktree` of the commit before the change (link the
-  git-ignored `BiRefNet.mlpackage` in) and in the working tree, and `diff` the two logs. Add a scenario
+  git-ignored `BiRefNet.mlpackage` and `LaMa.mlpackage` in) and in the working tree, and `diff` the two logs. Add a scenario
   for every tool that becomes shared.
 - For drawing, run both builds as test copies on the scene `ParityTests.writesTheScene()` writes and
   compare the canvas pixels.

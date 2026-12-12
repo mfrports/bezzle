@@ -29,6 +29,7 @@ import SwiftUI
 ///   BEZZLE_CUTOUT=seconds[:seconds]  take the selected pictures' background away; give it up again that much
 ///                                  later, when a second time is given (the ways to make the matte, and a
 ///                                  smaller Mac's: BEZZLE_MATTE_ROUTE, BEZZLE_MATTE_MACHINE in SubjectModel)
+///   BEZZLE_SPLIT=seconds           split the selected pictures in subject and background
 ///   BEZZLE_EDIT=name[:start,length]  start typing into this text layer, those letters picked out
 ///   BEZZLE_FIND=seconds:words      open the find bar looking for these words, or "spelling" to check spelling
 ///   BEZZLE_MENU=seconds:anchor     open one of Bezzle's menus or panels (fill, border, zoom…)
@@ -115,6 +116,7 @@ enum DebugHooks {
             after(at) { store.removeBackground() }
             if times.count > 1 { after(at + times[1]) { store.giveUpRemovingBackground() } }
         }
+        if let s = env["BEZZLE_SPLIT"].flatMap(Double.init) { after(s) { store.splitPictures() } }
         // BEZZLE_PROTOTYPE=seconds sees the design as a prototype; BEZZLE_PLAY=seconds[:screen] plays it.
         if let s = env["BEZZLE_PROTOTYPE"].flatMap(Double.init) { after(s) { store.prototyping = true } }
         if let s = env["BEZZLE_INSPECT"].flatMap(Double.init) { after(s) { store.inspecting = true } }

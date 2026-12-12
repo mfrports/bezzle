@@ -298,6 +298,29 @@ extension MCPTools {
         return described(ids, in: store, full: true)
     }
 
+    func splitPicture(_ args: Arguments) async throws -> [Content] {
+        let store = try await store(args)
+        let pictures = try Self.layers(args, in: store).filter { store.splittable($0) }
+        guard !store.isReadOnly else { throw MCPError("\(DocumentStore.CutoutTrouble.readOnly)") }
+        guard !pictures.isEmpty else {
+            throw MCPError("None of these is a rectangle, ellipse or path filled with a picture that can be split; place_image puts a picture in. A picture in a component's copy, a repeat grid, a deck or holding a mask stays one.")
+        }
+        store.canvas?.endEditing()
+        do {
+            let subjects = try await store.split(pictures)
+            guard !subjects.isEmpty else { throw MCPError("The layers changed while their pictures were being split, so nothing was changed.") }
+            // Each with what lies in the same place: its background, and a border over both.
+            let beside = subjects.flatMap { id -> [UUID] in
+                guard let subject = store.node(id), let path = store.doc.path(of: id) else { return [] }
+                let around = path.parent.map { store.doc[$0].children } ?? store.doc.nodes
+                return around.filter { $0.id != id && $0.frame == subject.frame }.map(\.id)
+            }
+            return described(subjects + beside, in: store, full: true)
+        } catch let trouble as DocumentStore.CutoutTrouble {
+            throw MCPError("\(trouble)")
+        }
+    }
+
     func vectorize(_ args: Arguments) async throws -> [Content] {
         let store = try await store(args)
         let ids = try Self.layers(args, in: store)

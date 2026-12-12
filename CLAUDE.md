@@ -33,8 +33,8 @@ Whenever the version is raised, or Erik asks for a release:
    for no known reason). Without it, it takes an App Store Connect API key instead:
    `ASC_KEY_PATH=~/Documents/apps/AuthKey_P85NK4PS34.p8 ASC_KEY_ID=P85NK4PS34
    ASC_ISSUER=a4b709c7-f491-4dbe-aad0-b1643daf9bc2 Scripts/release.sh`, the key where Erik keeps it
-   (2026-11-16; 1.9.3 was notarized so). Never print it or copy it elsewhere. It builds from `git archive` of the commit plus the git-ignored
-   subject matte, exports with the Developer ID, adds Sparkle, signs, notarizes and staples. It then
+   (2026-11-16; 1.9.3 was notarized so). Never print it or copy it elsewhere. It builds from `git archive` of the commit plus the two git-ignored
+   models (the subject matte and the background fill), exports with the Developer ID, adds Sparkle, signs, notarizes and staples. It then
    publishes the zip and delta updates as the GitHub release `v<version>` of mfrports/bezzle-web. It
    then commits the new feed and a copy of `RELEASE_NOTES.md` there, which rebuilds and deploys the
    site; the site's Deploy copies the zip and deltas from that GitHub release to bezzle.ch/downloads/,
@@ -90,7 +90,7 @@ fix with nothing to show gets a title and a lede, no list.
   `release.sh` refuses to release until that step is on the site's main (Erik, 2026-11-08; Windows'
   installers go the same way, from the releases `windows-v<version>`). `release.sh` keeps the last
   released zips in `~/Library/Caches/bezzle-release/dist`, fetching them from GitHub when missing, to
-  make the deltas from. The subject matte makes a full zip about 225 MB, while a delta is small.
+  make the deltas from. The models make a full zip about 270 MB, while a delta is small.
 - **Site and release**: the site takes the version, the zip and its size from the feed, and What's New
   from its copy of the notes (`src/releases/RELEASE_NOTES.md`), so it shows only what can be
   downloaded. Edit the notes here, never that copy: the next release overwrites it.

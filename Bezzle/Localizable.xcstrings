@@ -30655,6 +30655,28 @@
         }
       }
     },
+    "Make the picture two layers: its subject cut out, and its background filled in where the subject was." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macht aus dem Bild zwei Ebenen: das freigestellte Motiv und den Hintergrund, aufgefüllt, wo das Motiv war."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faire de l’image deux calques : le sujet détouré, et l’arrière-plan complété là où était le sujet."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasforma l’immagine in due livelli: il soggetto scontornato e lo sfondo, completato dove c’era il soggetto."
+          }
+        }
+      }
+    },
     "Make work that feels made by hand." : {
       "localizations" : {
         "de" : {
@@ -47604,6 +47626,29 @@
         }
       }
     },
+    "Subject" : {
+      "comment" : "The name of the layer a picture’s subject is on, once the picture was split in its subject and its background",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motiv"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sujet"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soggetto"
+          }
+        }
+      }
+    },
     "Subject alone" : {
       "localizations" : {
         "de" : {
@@ -50864,6 +50909,28 @@
         }
       }
     },
+    "The subject fills the whole picture, so there is no background behind it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Motiv füllt das ganze Bild, dahinter bleibt kein Hintergrund."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le sujet remplit toute l’image : il n’y a pas d’arrière-plan derrière lui."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il soggetto riempie tutta l’immagine: dietro non c’è alcuno sfondo."
+          }
+        }
+      }
+    },
     "the type of %@.%@" : {
       "localizations" : {
         "de" : {
@@ -53588,6 +53655,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Togli il testo dal tracciato"
+          }
+        }
+      }
+    },
+    "undo.splitPicture" : {
+      "comment" : "Menu command, button and undo name: a picture becomes two layers, its subject cut out and its background without the subject",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motiv und Hintergrund trennen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Split Subject and Background"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparer le sujet et l’arrière-plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separa soggetto e sfondo"
           }
         }
       }

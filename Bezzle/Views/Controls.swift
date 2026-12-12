@@ -242,6 +242,10 @@ struct CardButton: View {
     let title: LocalizedStringResource
     var symbol: String?
     var height: CGFloat = 32
+    /// As wide as it is given room for, rather than as its words.
+    var fills = false
+    /// Work it has started, 0…1: it fills with pencil from the left as that runs.
+    var progress: Double?
     let action: () -> Void
     @State private var hovering = false
 
@@ -255,15 +259,29 @@ struct CardButton: View {
                 }
                 Text(title)
                     .font(.system(size: height >= 32 ? 13 : 12.5, weight: .medium))
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(progress == nil ? Theme.ink : Theme.pencil)
+                    .lineLimit(1)
             }
-            .padding(.horizontal, height / 2)
+            .padding(.horizontal, fills ? 8 : height / 2)
+            .frame(maxWidth: fills ? .infinity : nil)
             .frame(height: height)
+            .background(alignment: .leading) {
+                if let progress {
+                    GeometryReader { geo in
+                        Rectangle()
+                            .fill(Theme.pencilWash)
+                            .frame(width: max(8, geo.size.width * progress))
+                            .animation(.easeOut(duration: 0.35), value: progress)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: height * 0.28, style: .continuous))
+                    .transition(.opacity)
+                }
+            }
             .card(radius: height * 0.28, lifted: hovering)
             .offset(y: hovering ? -1 : 0)
         }
         .buttonStyle(Pressable())
-        .fixedSize()
+        .fixedSize(horizontal: !fills, vertical: true)
         .onHover { hovering = $0 }
         .animation(Theme.quick, value: hovering)
     }

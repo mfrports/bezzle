@@ -246,7 +246,8 @@ extension SelectionInspector {
     /// has come, as the line on the canvas closes in, and "Whole picture" gives it up. A line
     /// under it says why, when nothing stands out.
     @ViewBuilder private var backgroundRow: some View {
-        let work = store.selection.compactMap { store.cuttingOut[$0]?.done }
+        let work = store.selection.compactMap { store.cuttingOut[$0] }.filter { !$0.splitting }.map(\.done)
+        let splitting = store.selection.compactMap { store.cuttingOut[$0] }.filter(\.splitting).map(\.done)
         let alone = !work.isEmpty || common({ $0.fill.image?.cutout != nil }) == true
         SegmentedWell(selection: Binding(get: { alone }, set: { cut in
             if cut { store.removeBackground() } else if work.isEmpty { store.restoreBackground() } else { store.giveUpRemovingBackground() }
@@ -254,6 +255,13 @@ extension SelectionInspector {
         // What finds the subject is made ready while the pointer is still on its way to the click.
         .onHover { if $0, !alone { store.readyToRemoveBackground() } }
         .help("Take the background away, leaving what stands out in the picture. Double-click the picture to keep or drop each subject in it. The picture itself is kept, to have it back.")
+        if !splitting.isEmpty || store.canSplitPicture {
+            CardButton(title: splitting.isEmpty ? DocumentStore.splitting : "Stop", height: Theme.controlHeight, fills: true, progress: splitting.min()) {
+                if splitting.isEmpty { store.splitPictures() } else { store.giveUpRemovingBackground() }
+            }
+            .onHover { if $0, splitting.isEmpty { store.readyToRemoveBackground() } }
+            .help("Make the picture two layers: its subject cut out, and its background filled in where the subject was.")
+        }
         if let trouble = store.cutoutTrouble {
             Text(trouble)
                 .prose(11)

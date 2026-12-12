@@ -14,7 +14,8 @@
 # try on another Mac first.
 #
 # Needs:
-# - the commit pushed to origin/main, and Bezzle/Canvas/BiRefNet.mlpackage (Scripts/subject-matte/make.sh)
+# - the commit pushed to origin/main, and the models Bezzle/Canvas/BiRefNet.mlpackage
+#   (Scripts/subject-matte/make.sh) and Bezzle/Canvas/LaMa.mlpackage (Scripts/background-fill/make.sh)
 # - a "Developer ID Application" certificate in the Keychain, and Xcode signed in to the team
 # - the notary credentials: the keychain profile BEZZLE_NOTARY_PROFILE (harness-notary, Gerty's, by
 #   default), or an App Store Connect API key: ASC_KEY_PATH, ASC_KEY_ID and ASC_ISSUER
@@ -57,6 +58,7 @@ CHANGED="$(git -C "$ROOT" status --porcelain -- Bezzle BezzleThumbnails Bezzle.x
 [ -z "$CHANGED" ] || printf 'Not in this release, since not committed:\n%s\n' "$CHANGED"
 
 [ -d "$ROOT/Bezzle/Canvas/BiRefNet.mlpackage" ] || fail "Bezzle/Canvas/BiRefNet.mlpackage is missing: make it with Scripts/subject-matte/make.sh"
+[ -d "$ROOT/Bezzle/Canvas/LaMa.mlpackage" ] || fail "Bezzle/Canvas/LaMa.mlpackage is missing: make it with Scripts/background-fill/make.sh"
 security find-identity -v -p codesigning | grep -qF "$IDENTITY" || fail "No \"$IDENTITY\" certificate in the Keychain: create one in Xcode › Settings › Accounts › Manage Certificates"
 if [ -n "${ASC_KEY_PATH:-}" ]; then
   [ -f "$ASC_KEY_PATH" ] && [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER:-}" ] || fail "ASC_KEY_PATH needs the key file, ASC_KEY_ID and ASC_ISSUER"
@@ -111,8 +113,10 @@ SRC="$WORK/src"
 mkdir -p "$SRC"
 git -C "$ROOT" archive "$COMMIT" -- Bezzle BezzleThumbnails BezzleTests Bezzle.xcodeproj Packages Info.plist Bezzle.entitlements \
   RELEASE_NOTES.md Scripts/release | tar -x -C "$SRC"
-# Too large for git: the subject matte comes from the working tree.
-ditto "$ROOT/Bezzle/Canvas/BiRefNet.mlpackage" "$SRC/Bezzle/Canvas/BiRefNet.mlpackage"
+# Too large for git: the models come from the working tree.
+for MODEL in BiRefNet LaMa; do
+  ditto "$ROOT/Bezzle/Canvas/$MODEL.mlpackage" "$SRC/Bezzle/Canvas/$MODEL.mlpackage"
+done
 if [ -z "$DRY_RUN" ]; then
   python3 "$SRC/Scripts/release/notes.py" check "$VERSION"
 else

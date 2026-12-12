@@ -97,8 +97,20 @@ final class MenuHost {
 
     static let contextID = "point"
 
+    /// A menu for a right click, as wide as `width` or as its longest entry needs.
     func show(at point: CGPoint, width: CGFloat = 220, entries: [MenuEntry]) {
-        present(Open(id: Self.contextID, place: .point(point), content: .entries(entries), width: width))
+        present(Open(id: Self.contextID, place: .point(point), content: .entries(entries), width: max(width, Self.breadth(of: entries))))
+    }
+
+    /// How wide a menu of these has to be for every title to show whole, beside its shortcut, as
+    /// `MenuRow` lays them out; at most 380, for a layer's name can be any length.
+    static func breadth(of entries: [MenuEntry]) -> CGFloat {
+        func length(_ text: String, _ size: CGFloat) -> CGFloat { (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size)]).width }
+        let rows = entries.filter { $0.kind == .item }.map { entry in
+            // The menu's edge and the row's, the check mark and the space after it, and the other end's.
+            48 + length(entry.title, 13) + (entry.shortcut.map { 16 + length($0, 12) } ?? 8)
+        }
+        return min(380, (rows.max() ?? 0).rounded(.up) + 2)
     }
 
     /// A panel of any content under a control, such as the colour picker.

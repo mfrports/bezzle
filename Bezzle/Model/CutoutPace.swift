@@ -18,6 +18,8 @@ nonisolated struct CutoutPace: Sendable, Equatable {
         case matte
         /// The edge's colours worked out, the cutout drawn at the picture's own size and kept.
         case finish
+        /// The background filled in behind the subject, where the picture is split in the two.
+        case fill
 
         static func < (a: Step, b: Step) -> Bool { a.rawValue < b.rawValue }
     }
@@ -95,6 +97,10 @@ nonisolated enum CutoutMotion {
     /// How far it drops, in points on the screen, and how far it turns meanwhile, in degrees.
     static let fall = 30.0
     static let turn = 1.6
+    /// The picture split instead: the subject is lifted off its background, whole again behind
+    /// it, and laid back where it was; and how far it is lifted, in points on the screen.
+    static let lift = 0.6
+    static let rise = 8.0
     /// Given up, or nothing found: the line slackens back to the frame, and goes.
     static let slack = 0.32
     /// From coming loose of the frame to making for the subject, once that is found.

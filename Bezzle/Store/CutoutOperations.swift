@@ -15,6 +15,10 @@ struct CutoutWork {
     var found: CGImage?
     /// The cutout, once it is made: the canvas makes the cut, and the design then shows it.
     var made: Cutout?
+    /// Whether the picture is being split in its subject and its background (`split`), and the
+    /// background, once that is made too.
+    var splitting = false
+    var background: String?
     /// When it began, on the clock animations run by.
     let began = CACurrentMediaTime()
 }
@@ -36,6 +40,7 @@ extension DocumentStore {
             case .readOnly: "This design can only be looked at."
             case .failed(.noSubject): "Nothing in the picture stands out from its background."
             case .failed(.nothingPicked): "Nothing stands out where the picture was picked."
+            case .failed(.noBackground): "The subject fills the whole picture, so there is no background behind it."
             case .failed(.unreadable): "The picture could not be read."
             }
         }
@@ -114,32 +119,12 @@ extension DocumentStore {
         }
         guard let folder = assets.folder, !layers.isEmpty else { throw CutoutTrouble.noPictures }
         let run = UUID()
-        for id in ids { cuttingOut[id] = CutoutWork(run: run, pace: CutoutPace(expected: [.look: 0.5, .matte: 1.5, .finish: 0.5], at: CACurrentMediaTime())) }
-        defer { for id in ids where cuttingOut[id]?.run == run { cuttingOut[id] = nil } }
-        // The inspector hears how far it is a few times a second; the canvas asks the pace itself.
-        let ticking = Task { [weak self] in
-            while !Task.isCancelled, let self {
-                let now = CACurrentMediaTime()
-                for id in ids where self.cuttingOut[id]?.run == run {
-                    if let done = self.cuttingOut[id]?.pace.done(at: now) { self.cuttingOut[id]?.done = done }
-                }
-                try? await Task.sleep(for: .milliseconds(80))
-            }
-        }
-        defer { ticking.cancel() }
+        let ticking = beginCutting(ids, run: run, expected: [.look: 0.5, .matte: 1.5, .finish: 0.5])
+        defer { endCutting(ids, run: run, ticking) }
 
         var made: [String: Cutout] = [:], trouble: CutoutMaker.Failure?
         for asset in layers.keys.sorted() {
-            // Each step told to the layers it fills, as it is taken.
-            let showing = layers[asset] ?? []
-            let told: @Sendable (CutoutMaker.Progress) -> Void = { [weak self] progress in
-                Task { @MainActor [weak self] in
-                    for id in showing where self?.cuttingOut[id]?.run == run {
-                        self?.cuttingOut[id]?.pace.begin(progress.step, expecting: progress.expecting, at: progress.at)
-                        if let found = progress.found { self?.cuttingOut[id]?.found = found }
-                    }
-                }
-            }
+            let told = hearing(layers[asset] ?? [], run: run)
             do {
                 made[asset] = try await Task.detached(priority: .userInitiated) {
                     try Self.cutout(of: asset, in: folder, picks: picks, told: told)
@@ -174,19 +159,43 @@ extension DocumentStore {
             }
         }
         guard next != doc else { return [] }
-        // Made after the click that asked for it is over: a step of the undo history of its own,
-        // which would otherwise wait open for the next click's.
-        if let undo = undoManager {
-            let byEvent = undo.groupsByEvent
-            undo.groupsByEvent = false
-            undo.beginUndoGrouping()
-            edit("Remove Background") { $0 = next }
-            undo.endUndoGrouping()
-            undo.groupsByEvent = byEvent
-        } else {
-            edit("Remove Background") { $0 = next }
-        }
+        editApart("Remove Background") { $0 = next }
         return shown
+    }
+
+    /// Has the canvas and the inspector show `ids` as being cut out, by the asking `run`, until
+    /// `endCutting`. The inspector hears how far it is a few times a second; the canvas asks the
+    /// pace itself.
+    func beginCutting(_ ids: [UUID], run: UUID, splitting: Bool = false, expected: [CutoutPace.Step: Double]) -> Task<Void, Never> {
+        for id in ids {
+            cuttingOut[id] = CutoutWork(run: run, pace: CutoutPace(expected: expected, at: CACurrentMediaTime()), splitting: splitting)
+        }
+        return Task { [weak self] in
+            while !Task.isCancelled, let self {
+                let now = CACurrentMediaTime()
+                for id in ids where self.cuttingOut[id]?.run == run {
+                    if let done = self.cuttingOut[id]?.pace.done(at: now) { self.cuttingOut[id]?.done = done }
+                }
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+        }
+    }
+
+    func endCutting(_ ids: [UUID], run: UUID, _ ticking: Task<Void, Never>) {
+        ticking.cancel()
+        for id in ids where cuttingOut[id]?.run == run { cuttingOut[id] = nil }
+    }
+
+    /// Tells each step of the work, as it is taken, to the layers it is for.
+    func hearing(_ ids: [UUID], run: UUID) -> @Sendable (CutoutMaker.Progress) -> Void {
+        { [weak self] progress in
+            Task { @MainActor [weak self] in
+                for id in ids where self?.cuttingOut[id]?.run == run {
+                    self?.cuttingOut[id]?.pace.begin(progress.step, expecting: progress.expecting, at: progress.at)
+                    if let found = progress.found { self?.cuttingOut[id]?.found = found }
+                }
+            }
+        }
     }
 
     /// What the cutout of a picture is called: the same each time it is cut out with the same
@@ -281,15 +290,15 @@ extension DocumentStore {
         func began(_ step: CutoutPace.Step) -> Double? { lock.withLock { times[step] } }
     }
 
-    /// `cut` kept as a PNG at `target`: written beside it first, so a cutout cut short is never
-    /// taken for one made.
-    private nonisolated static func keep(_ cut: CGImage, at target: URL) throws {
-        let writing = target.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).png")
+    /// `cut` kept at `target`, a PNG or, where `type` says so, a JPEG hardly told from one:
+    /// written beside it first, so a cutout cut short is never taken for one made.
+    nonisolated static func keep(_ cut: CGImage, at target: URL, as type: UTType = .png) throws {
+        let writing = target.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).\(target.pathExtension)")
         defer { try? FileManager.default.removeItem(at: writing) }
-        guard let out = CGImageDestinationCreateWithURL(writing as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+        guard let out = CGImageDestinationCreateWithURL(writing as CFURL, type.identifier as CFString, 1, nil) else {
             throw CutoutMaker.Failure.unreadable
         }
-        CGImageDestinationAddImage(out, cut, nil)
+        CGImageDestinationAddImage(out, cut, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
         guard CGImageDestinationFinalize(out) else { throw CutoutMaker.Failure.unreadable }
         // Another cutting out of the same picture may have put it there meanwhile: it is the same.
         if !FileManager.default.fileExists(atPath: target.path) {
