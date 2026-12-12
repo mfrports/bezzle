@@ -258,7 +258,7 @@ outlines and looks. What is left:
 
 ## Split Subject and Background
 
-In the Mac app since 2026-12-12 (`Bezzle/Store/SplitOperations.swift`, `Packages/Inpainter/README.md`).
+In the Mac app since 1.10, 2026-12-12 (`Bezzle/Store/SplitOperations.swift`, `Packages/Inpainter/README.md`).
 
 - **Windows does not have it.** The engine is plain Swift and takes the network as a closure, but
   Windows needs the network in ONNX (`Scripts/background-fill/lama.py` has no Fourier transforms left
@@ -411,8 +411,8 @@ window, only in tests and in pictures the renderer made. What that left:
 
 ## Combined shapes
 
-Built 2026-12-12 (`README.md` › Combined shapes): shapes combined stay shapes and can be moved
-afterwards. What that left:
+Built 2026-12-12 (`README.md` › Combined shapes) and released in 1.10: shapes combined stay shapes
+and can be moved afterwards. What that left:
 
 - **Imported ones arrive as plain paths:** Adobe XD's compound shapes and Sketch's shape groups keep
   their parts in the file, and Bezzle still takes only the outline they make (`XDImporter`, the
@@ -429,7 +429,8 @@ afterwards. What that left:
   not tried; if it is, the click leaves the focus nowhere (`root.focus(.pointer)` in
   `DesignCanvas.swift`).
 - **The welcome tour** teaches combining as before, and does not say that the shapes can still be moved.
-- **The help and the website** say nothing of it yet; they follow with the release that has it.
+- **The help and the website** say nothing of it yet, though 1.10 has it: only What's New does. The same
+  goes for Split Subject and Background (both: a push to bezzle-web, at Erik's word).
 
 ## The welcome tour
 
@@ -685,3 +686,13 @@ The tab covered by the window's paper with Bezzle's mark pressed into it while t
   against 1.9.5 (Marc's numbers are in his pull requests). The Mac was notarized with
   `harness-notary`; the Windows installers are the dry run's, not run, and no installed 1.9.5
   was seen taking the update.
+
+- **1.10 as released, not watched** (2026-12-12, the Mac and Windows from d7575b4: combined shapes that
+  stay shapes on both, Split Subject and Background on the Mac). The whole Mac suite one test at a
+  time (2,294 tests). The notarized Mac zip was checked (signature, ticket, both models in it) and
+  not launched, since it shares Erik's container. The Arm64 release build the Windows installer
+  holds was launched once in the VM: a circle subtracted from a square over the AI server, then
+  moved, with its hole in the right place on the canvas and in the render. The x64 build and both
+  installers were not run, and no installed 1.9.6 was seen taking the update. The Mac's deltas are
+  47 MB this once, for the new model. The Windows deploy hung uploading to One.com as with 1.9.6,
+  and went through when run again.
