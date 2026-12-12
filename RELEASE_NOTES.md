@@ -35,6 +35,48 @@ A release with nothing to show (a fix) gets a title and a lede, no list. No dash
 in any language. Comments like this one are ignored.
 -->
 
+## 1.10 · 2026-12-12
+
+### en: What you cut out can still be moved, and a picture comes apart in two.
+
+Shapes you combine now stay inside the result, so you can change them whenever you like. And Bezzle can split a picture into its subject and its background, each on a layer of its own.
+
+- **Move what you cut out, afterwards.** Union, Subtract, Intersect and Exclude Overlap keep the shapes you combine. Select the result and drag the hole to move it, or double-click to move, resize, turn or delete each shape inside.
+- **Combine them another way at any time.** The new Combined card switches between the four, and Ungroup gives you the shapes back. Shapes you combined before this version stay the paths they are.
+- **Split Subject and Background.** Pick a picture and choose it on the Fill card or with a right click. The picture becomes two layers: its subject cut out, and its background filled in where the subject was. Move the subject, blur the background or put text between the two. Bezzle makes up what was behind the subject from the rest of the picture, and all of it happens on your Mac.
+
+Split Subject and Background is on the Mac for now, where right-click menus also show their longest entries whole. On Windows, a shape subtracted from the middle of another now leaves its hole, which was filled in before.
+
+### de: Was du ausschneidest, lässt sich noch verschieben, und ein Bild wird zu zwei Ebenen.
+
+Formen, die du kombinierst, bleiben jetzt im Ergebnis erhalten, und du kannst sie jederzeit ändern. Außerdem trennt Bezzle in einem Bild das Motiv vom Hintergrund, jedes auf seiner eigenen Ebene.
+
+- **Verschiebe im Nachhinein, was du ausgeschnitten hast.** Vereinen, Subtrahieren, Schnittmenge bilden und Überlappung ausschließen behalten die Formen, die du kombinierst. Wähle das Ergebnis aus und zieh am Loch, um es zu verschieben. Mit einem Doppelklick kommst du hinein und kannst jede Form verschieben, drehen, löschen oder in der Größe ändern.
+- **Kombiniere sie jederzeit anders.** Die neue Karte Kombiniert wechselt zwischen den vier Arten, und Gruppierung aufheben gibt dir die Formen zurück. Was du vor dieser Version kombiniert hast, bleibt der Pfad, der es ist.
+- **Motiv und Hintergrund trennen.** Den Befehl findest du auf der Karte Füllung eines Bildes und mit einem Rechtsklick. Aus dem Bild werden zwei Ebenen: das freigestellte Motiv und der Hintergrund, aufgefüllt, wo das Motiv war. Verschiebe das Motiv, zeichne den Hintergrund weich oder setz Text dazwischen. Was hinter dem Motiv war, ergänzt Bezzle aus dem Rest des Bildes, und alles geschieht auf deinem Mac.
+
+Motiv und Hintergrund trennen gibt es vorerst auf dem Mac. Dort zeigen Menüs beim Rechtsklick jetzt auch ihre längsten Einträge ganz. Unter Windows hinterlässt eine Form, die du mitten aus einer anderen ausschneidest, jetzt ihr Loch. Bisher blieb es gefüllt.
+
+### fr: Ce que tu découpes peut encore bouger, et une image se sépare en deux.
+
+Les formes que tu combines restent maintenant dans le résultat, et tu peux les modifier quand tu veux. Bezzle sait aussi séparer le sujet d’une image de son arrière-plan, chacun sur son calque.
+
+- **Déplace après coup ce que tu as découpé.** Réunir, Soustraire, Intersection et Exclure le chevauchement gardent les formes que tu combines. Sélectionne le résultat et fais glisser le trou pour le déplacer, ou double-clique pour déplacer, redimensionner, tourner ou supprimer chaque forme à l’intérieur.
+- **Combine-les autrement quand tu veux.** La nouvelle carte Combiné passe de l’une à l’autre des quatre façons, et Dissocier te rend les formes. Ce que tu as combiné avant cette version reste le tracé qu’il est.
+- **Séparer le sujet et l’arrière-plan.** Tu trouves cette commande sur la carte Remplissage d’une image et avec un clic droit. L’image devient deux calques : le sujet détouré, et l’arrière-plan complété là où était le sujet. Déplace le sujet, rends l’arrière-plan flou ou glisse du texte entre les deux. Ce qui était derrière le sujet, Bezzle l’invente à partir du reste de l’image, et tout se passe sur ton Mac.
+
+Séparer le sujet et l’arrière-plan est sur le Mac pour l’instant, où les menus du clic droit montrent aussi leurs entrées les plus longues en entier. Sous Windows, une forme soustraite au milieu d’une autre laisse maintenant son trou, qui restait rempli jusqu’ici.
+
+### it: Ciò che ritagli si può ancora spostare, e un’immagine si divide in due.
+
+Le forme che combini ora restano dentro il risultato, e puoi cambiarle quando vuoi. Bezzle sa anche separare il soggetto di un’immagine dal suo sfondo, ciascuno sul proprio livello.
+
+- **Sposta anche dopo ciò che hai ritagliato.** Unisci, Sottrai, Interseca ed Escludi sovrapposizione conservano le forme che combini. Seleziona il risultato e trascina il foro per spostarlo, oppure fai doppio clic per spostare, ridimensionare, ruotare o eliminare ogni forma all’interno.
+- **Combinale in un altro modo quando vuoi.** La nuova scheda Combinato passa dall’uno all’altro dei quattro modi, e Separa ti restituisce le forme. Ciò che hai combinato prima di questa versione resta il tracciato che è.
+- **Separa soggetto e sfondo.** Trovi questo comando sulla scheda Riempimento di un’immagine e con un clic destro. L’immagine diventa due livelli: il soggetto scontornato e lo sfondo, completato dove c’era il soggetto. Sposta il soggetto, sfoca lo sfondo o metti del testo tra i due. Ciò che stava dietro al soggetto Bezzle lo inventa dal resto dell’immagine, e tutto avviene sul tuo Mac.
+
+Separa soggetto e sfondo è per ora sul Mac, dove i menu del clic destro mostrano per intero anche le voci più lunghe. Su Windows una forma sottratta dal centro di un’altra ora lascia il suo foro, che prima restava pieno.
+
 ## 1.9.6 · 2026-12-01
 
 ### en: Large designs open on Windows without holding up Bezzle.
