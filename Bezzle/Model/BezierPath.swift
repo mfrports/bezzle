@@ -521,6 +521,8 @@ nonisolated extension BezzleDocument {
         let before = n[track: .shape] != nil ? self.points(of: id)?.anchorPoints : nil
         update(id) { node in
             node.frame = CGRect(center: centre, size: box.size)
+            // Its points moved by hand, it is no more what its shapes make.
+            node.flattenCombined()
             node.path = data
             node.pathBox = box
             if let before, let keys = node[track: .shape] {

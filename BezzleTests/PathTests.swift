@@ -479,9 +479,10 @@ struct CombineTests {
         #expect(bench.store.canCombine)
         bench.step { bench.store.combine(.union) }
         let n = try #require(made(bench))
-        #expect(n.kind == .path && n.name == "R" && n.fill.color == RGBA(r: 1, g: 0, b: 0))
+        #expect(n.kind == .path && n.name == "Union 1" && n.fill.color == RGBA(r: 1, g: 0, b: 0))
         #expect(near(n.frame, CGRect(x: 10, y: 10, width: 150, height: 150)))
-        #expect(bench.a.children.map(\.name) == ["R", "T"])
+        #expect(bench.a.children.map(\.name) == ["Union 1", "T"])
+        #expect(n.children.map(\.name) == ["R", "F"])
         let outline = try #require(bench.store.doc.outline(of: n.id))
         // In the square, in the circle, and in the circle's box but outside it.
         #expect(outline.contains(CGPoint(x: 120, y: 120)) && outline.contains(CGPoint(x: 250, y: 210)))

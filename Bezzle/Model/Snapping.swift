@@ -47,7 +47,7 @@ struct SnapTargets {
             }
             onto = first.flatMap { doc.artboard(of: $0) }
             // Inside a group, the artboard around it counts too.
-            if parent.isGroup, let onto { boxes.append(onto.frame) }
+            if parent.wraps, let onto { boxes.append(onto.frame) }
         } else {
             // Something loose that crosses onto an artboard catches on what is on it too. An
             // artboard is under its own middle, and what is on it moves with it.

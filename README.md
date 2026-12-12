@@ -699,6 +699,30 @@ own (`LayerField`): a Bezzle that does not know it reads the same group as one c
   six decimals. `WebDepthTests` reads pages in WebKit and measures their corners in the page.
 - **Driving a copy:** `BEZZLE_CLICKS` takes `^x,y>x,y` for a drag with Control held.
 
+### Combined shapes
+
+Union, Subtract, Intersect and Exclude Overlap keep the shapes they combine, as Adobe XD does (Erik,
+2026-12-12, who also agreed to what that adds to the file). `Bezzle/Model/Combination.swift` says how:
+
+- **In the file** the layer is a path, its outline worked out and kept, with its own look. Besides, it
+  holds the shapes (`children`, back first, never drawn), how they are combined (`combine`), and the
+  size and turn its outline was last made at (`madeIn`, `madeTurned`). So what draws, exports or reads
+  a path needs to know nothing of it, and Bezzle up to 1.9.6 and the browser viewer draw it the same.
+  Changed and kept by such a Bezzle, it is a plain path from then on (`repairCombined`, when read).
+- **Made again** after every edit, in `fitGroups(since:)`, and before that in `settleCombined(since:)`,
+  ahead of grids, decks and components, whose copies then take it along. Moving, sizing or turning the
+  whole does it to the frame alone; the shapes are taken along by comparing it with `madeIn`.
+- **Shared**, each person's Bezzle makes the outline from the same shapes. Skia's and Core Graphics'
+  outlines of the same shapes differ in their points, so one another Bezzle made is kept as long as it
+  shows the same within a small tolerance (`Combination.shows`), and the two never take turns.
+- **In the design** it is entered as a group is, by a double click, Return or the layers list. With
+  only it selected, a press in the hole takes hold of the shape that cut it, when nothing else is
+  there. Its Combined card, the Object menu and the context menu combine it another way. Ungroup
+  gives the shapes back, and Convert to Path makes it a plain path with points to move. Cut with the
+  knife, the pieces are plain paths. In Prototype, Inspect and Animate it is one layer (`wholes`).
+
+`CombinedShapesTests` covers all of it, with a long random run of edits at the end.
+
 ### Mac parity
 
 `Bezzle/Model` is compiled into the Mac app, the Windows app and the browser viewer, so a change made

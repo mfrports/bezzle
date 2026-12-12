@@ -976,6 +976,25 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         return Geometry.corners(of: frame, rotation: flat.rotation).map(store.viewport.toView)
     }
 
+    /// The shapes combined in what is selected, or that what is selected is one of, outlined where
+    /// they lie, those cut away too, as that is where they are taken hold of.
+    private func drawParts(_ ctx: CGContext) {
+        guard !store.prototyping else { return }
+        let parts = store.shownDoc.partOutlines(store.selection)
+        guard !parts.isEmpty else { return }
+        let vp = store.viewport
+        var t = CGAffineTransform(scaleX: vp.zoom, y: vp.zoom).translatedBy(x: -vp.origin.x, y: -vp.origin.y)
+        ctx.saveGState()
+        ctx.setLineJoin(.round)
+        for (outline, selected) in parts {
+            ctx.addPath(outline.copy(using: &t) ?? outline)
+            ctx.setStrokeColor(CanvasInk.pencil.withAlphaComponent(selected ? 1 : 0.5).cgColor)
+            ctx.setLineWidth(selected ? 1.5 : 1)
+            ctx.strokePath()
+        }
+        ctx.restoreGState()
+    }
+
     private func drawSelection(_ ctx: CGContext) {
         let ids = store.selection
         // A path whose points show has those instead of a frame and handles.
@@ -993,6 +1012,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             }
             return
         }
+        drawParts(ctx)
         ctx.saveGState()
         ctx.setStrokeColor(CanvasInk.pencil.cgColor)
         ctx.setLineWidth(1)
@@ -1130,7 +1150,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     /// What a click picks, as every Bezzle picks it (`Picking`, shared): the design as this
     /// viewer sees it, the group the selection is in looked in first.
     private var picking: Picking {
-        Picking(doc: store.doc, selection: store.selection, fronts: store.fronts, zoom: store.viewport.zoom)
+        Picking(doc: store.doc, selection: store.selection, fronts: store.fronts, zoom: store.viewport.zoom, parts: !store.prototyping)
     }
 
     private func hit(_ p: CGPoint) -> UUID? { picking.hit(p) }
@@ -1466,6 +1486,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         }
     }
 
+    /// One of the shapes combined that the last press picked while only what they make was selected.
+    private var wentInto: UUID?
+
     private func selectDown(at p: CGPoint, view v: CGPoint, event: NSEvent) {
         let shift = event.modifierFlags.contains(.shift)
 
@@ -1500,8 +1523,13 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         // A double click goes into a group, and each quick click after it one level further,
         // however fast they come; on a text, it starts typing; on a path or a shape, it opens its points.
         if event.clickCount >= 2, let id = pick(p), let node = store.node(id) {
-            if node.isGroup, let inner = hit(p, in: node) {
+            if node.wraps, let inner = hit(p, in: node) {
                 store.selection = [inner]
+                return
+            }
+            // The hole of shapes combined, where the first of the two clicks went into them.
+            if event.clickCount == 2, id == wentInto {
+                startMove(at: p, duplicate: event.modifierFlags.contains(.option))
                 return
             }
             if node.kind == .text {
@@ -1528,6 +1556,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         }
 
         if let board = titleHit(v) ?? pick(p) {
+            wentInto = store.selection.count == 1 && store.doc.combination(of: board)?.id == store.selection[0] ? board : nil
             if shift {
                 if store.selection.contains(board) { store.selection.removeAll { $0 == board } } else { store.selection.append(board) }
             } else if !store.selection.contains(board) {
@@ -1702,7 +1731,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
                 let targets = duplicate ? SnapTargets(doc: store.seenDoc, moving: Set(originals.keys)) : targets
                 interaction = .move(start: start, originals: originals, bounds: bounds, targets: targets, started: true, duplicate: duplicate)
                 // How high each is held, and those around it, to push them in depth from.
-                let layers = originals.keys.filter { store.node($0)?.isArtboard == false }
+                // One of the shapes combined has no height of its own.
+                let layers = originals.keys.filter { store.node($0)?.isArtboard == false && !store.doc.isPart($0) }
                 pushedFrom = Dictionary(uniqueKeysWithValues: layers.map { ($0, store.node($0)?.transform3D) })
                 pushLevels = store.doc.levels(around: layers)
                 // Held from the press, it is pushed from where the press was.
@@ -2336,6 +2366,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         if pictureTool.key(event) { return }
         // Return on a mask picks what it holds.
         if maskTool.key(event) { return }
+        // On shapes combined, it picks the frontmost of them, the first that cuts.
+        if event.keyCode == 36 || event.keyCode == 76, store.tool == .select, !store.prototyping, let part = store.doc.frontPart(store.selection) {
+            store.selection = [part]
+            return
+        }
         // Building and the knife before the pen: Return ends them, where on a path it would open its points.
         if shapeBuilder.key(event) || knifeTool.key(event) { return }
         if event.keyCode == 53, cancelToolDrag() { return }

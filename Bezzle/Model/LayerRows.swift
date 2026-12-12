@@ -20,6 +20,9 @@ nonisolated enum LayerDropSpot: Equatable {
 }
 
 extension Node {
+    /// Whether the list shows what a layer holds under it: an artboard, a group, or shapes combined.
+    var unfolds: Bool { isContainer || isCombined }
+
     /// What a layer holds as the list shows it: a repeat grid only its first cell, which the
     /// others follow, and a deck only the post in front.
     func listed(fronts: [UUID: Int]) -> [Node] {
@@ -51,10 +54,16 @@ struct LayerDrop {
         id == row.id || doc.ancestors(of: id).contains { $0.id == row.id }
     }
 
-    /// Whether the layer a row shows can take the dragged one: an artboard or a group, though no
-    /// repeat grid, as its cells follow its first. Artboards themselves go into nothing.
+    /// Whether the layer a row shows can take the dragged one (`takes`): an artboard, a group or
+    /// shapes combined. Artboards themselves go into nothing.
     func canHold(_ target: ListedLayer, _ row: ListedLayer) -> Bool {
-        !row.node.isArtboard && target.node.isContainer && !target.node.isRepeatGrid && !within(target.id, row)
+        !row.node.isArtboard && target.node.unfolds && takes(target.node, row) && !within(target.id, row)
+    }
+
+    /// Whether a layer takes what is dropped in the gaps between what it holds: no repeat grid,
+    /// whose cells follow its first, and shapes combined only another shape.
+    private func takes(_ holder: Node, _ row: ListedLayer) -> Bool {
+        !holder.isRepeatGrid && (!holder.isCombined || row.node.isShape)
     }
 
     /// Where a dropped layer goes: on top of what is in the row it was let go onto, or between
@@ -77,13 +86,13 @@ struct LayerDrop {
         }
         guard let above else { return board.map { ($0.id, $0.children.count, 0) } ?? (nil, doc.nodes.count, 0) }
         if above.id == row.id { return nil }
-        if !row.node.isArtboard && above.node.isContainer && !isShut(above.node) {
+        if !row.node.isArtboard && above.node.unfolds && !isShut(above.node) {
             // Just under an open artboard's or group's name: on top of what is in it.
-            return within(above.id, row) || above.node.isRepeatGrid ? nil : (above.id, above.node.children.count, above.depth + 1)
+            return within(above.id, row) || !takes(above.node, row) ? nil : (above.id, above.node.children.count, above.depth + 1)
         }
         if let parent = above.parent, let container = doc.node(parent),
            let i = container.children.firstIndex(where: { $0.id == above.id }) {
-            return row.node.isArtboard || within(parent, row) || container.isRepeatGrid ? nil : (parent, i, above.depth)
+            return row.node.isArtboard || within(parent, row) || !takes(container, row) ? nil : (parent, i, above.depth)
         }
         guard let i = doc.nodes.firstIndex(where: { $0.id == above.id }) else { return nil }
         return (nil, i, 0)

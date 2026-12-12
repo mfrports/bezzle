@@ -337,7 +337,7 @@ nonisolated struct SharedDesign: Codable, Equatable, Sendable {
                 guard let node = node(id, &decoded) else { continue }
                 map.entries[id] = FlatDesign.Entry(parent: parent, node: node)
                 listed.append(id)
-                if node.isContainer { show(children[id] ?? [], in: id) }
+                if node.isContainer || node.isCombined { show(children[id] ?? [], in: id) }
             }
             if !listed.isEmpty || parent == nil { map.order[parent] = listed }
         }
@@ -374,9 +374,10 @@ nonisolated struct SharedDesign: Codable, Equatable, Sendable {
 
 private nonisolated extension Node {
     /// Takes the frames of `other`, the same layer, where they differ from these by no more than
-    /// rounding: its own and its mask's.
+    /// rounding: its own, its mask's and the one its shapes were combined in.
     mutating func keepFrames(of other: Node) {
         if frame != other.frame, Self.nearly(frame, other.frame) { frame = other.frame }
+        if let a = madeIn, let b = other.madeIn, a != b, Self.nearly(a, b) { madeIn = b }
         if let mask, let theirs = other.mask, mask != theirs, mask.count == theirs.count {
             self.mask = zip(mask, theirs).map { m, t in
                 var m = m

@@ -15,10 +15,12 @@ extension DocumentStore {
     func deleteSelection() {
         let ids = selection
         guard !ids.isEmpty else { return }
+        // Of shapes combined, what is left of them stays in hand.
+        let made = doc.combination(of: ids[0])?.id
         edit(ids.count == 1 ? node(ids[0])?.kind.deleting ?? "Delete Layer" : "Delete Layers") { doc in
             for id in ids { _ = doc.detach(id) }
         }
-        selection = []
+        selection = made.flatMap { node($0) != nil ? [$0] : nil } ?? []
         hovered = nil
     }
 
@@ -130,9 +132,10 @@ extension DocumentStore {
 
     var canGroup: Bool { Self.groupable(selection, in: doc) != nil }
 
-    /// The selected groups, as Ungroup takes them apart. A repeat grid has its own way out.
+    /// The selected groups and shapes combined, as Ungroup takes them apart. A repeat grid has its
+    /// own way out.
     private var ungroupable: [UUID] {
-        selection.filter { doc.node($0).map { $0.isGroup && !$0.isRepeatGrid } == true }
+        selection.filter { doc.node($0).map { $0.wraps && !$0.isRepeatGrid } == true }
     }
 
     var canUngroup: Bool { !ungroupable.isEmpty }

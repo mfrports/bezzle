@@ -37,6 +37,7 @@ nonisolated enum VersionKeeping {
         guard let json = try? (data as NSData).decompressed(using: .lzfse) as Data,
               var doc = try? JSONDecoder().decode(BezzleDocument.self, from: json) else { return nil }
         doc.repairStyles()
+        doc.repairCombined()
         return doc
     }
 

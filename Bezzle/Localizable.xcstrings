@@ -14821,6 +14821,28 @@
         }
       }
     },
+    "Combined" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kombiniert"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combiné"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combinato"
+          }
+        }
+      }
+    },
     "Comes down from above, as it lies on the canvas." : {
       "localizations" : {
         "de" : {
@@ -20587,6 +20609,28 @@
         }
       }
     },
+    "Exclusion %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausschluss %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exclusion %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esclusione %lld"
+          }
+        }
+      }
+    },
     "Export" : {
       "localizations" : {
         "de" : {
@@ -25465,6 +25509,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Io"
+          }
+        }
+      }
+    },
+    "Intersection %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnittmenge %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intersection %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intersezione %lld"
           }
         }
       }
@@ -47648,6 +47714,28 @@
         }
       }
     },
+    "Subtraction %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtraktion %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soustraction %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sottrazione %lld"
+          }
+        }
+      }
+    },
     "Success Callout" : {
       "localizations" : {
         "de" : {
@@ -53626,6 +53714,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unisci"
+          }
+        }
+      }
+    },
+    "Union %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vereinigung %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunion %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unione %lld"
           }
         }
       }

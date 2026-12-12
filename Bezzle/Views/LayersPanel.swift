@@ -86,7 +86,7 @@ struct LayersPanel: View {
     }
 
     private func isShut(_ node: Node) -> Bool {
-        node.isGroup ? !openGroups.contains(node.id) : collapsed.contains(node.id)
+        node.wraps ? !openGroups.contains(node.id) : collapsed.contains(node.id)
     }
 
     /// What a layer holds as the list shows it: a repeat grid only its first cell, which the others
@@ -98,7 +98,7 @@ struct LayersPanel: View {
         func add(_ nodes: [Node], depth: Int, parent: UUID?) {
             for node in nodes.reversed() {
                 out.append(Row(node: node, depth: depth, parent: parent))
-                if node.isContainer && !isShut(node) { add(listed(in: node), depth: depth + 1, parent: node.id) }
+                if node.unfolds && !isShut(node) { add(listed(in: node), depth: depth + 1, parent: node.id) }
             }
         }
         if let board { add(listed(in: board), depth: 0, parent: board.id) } else { add(store.doc.nodes, depth: 0, parent: nil) }
@@ -265,7 +265,7 @@ struct LayersPanel: View {
     private func reveal() {
         for id in store.selection {
             for holder in store.doc.ancestors(of: id) {
-                if holder.isGroup { openGroups.insert(holder.id) } else { collapsed.remove(holder.id) }
+                if holder.wraps { openGroups.insert(holder.id) } else { collapsed.remove(holder.id) }
             }
         }
     }
@@ -306,7 +306,7 @@ struct LayersPanel: View {
 
     private func toggle(_ node: Node) {
         withAnimation(Theme.unfold) {
-            if node.isGroup {
+            if node.wraps {
                 if openGroups.contains(node.id) { openGroups.remove(node.id) } else { openGroups.insert(node.id) }
             } else if collapsed.contains(node.id) {
                 collapsed.remove(node.id)
@@ -367,7 +367,7 @@ struct LayersPanel: View {
                 })
             }
         }
-        if alone, node.isContainer, !node.isRepeatGrid {
+        if alone, node.unfolds, !node.isRepeatGrid {
             let inside = listed(in: node).filter { !$0.hidden && !$0.locked }.map(\.id)
             entries.append(.item("Select Layers Inside", enabled: !inside.isEmpty) { store.selection = inside })
         }
@@ -589,7 +589,7 @@ private struct LayerRow: View {
         let selected = store.selection.contains(node.id)
         HStack(spacing: 6) {
             Group {
-                if node.isContainer {
+                if node.unfolds {
                     Chevron(color: Theme.ink3)
                         .rotationEffect(.degrees(collapsed ? -90 : 0))
                         .frame(width: 14, height: 14)
@@ -605,7 +605,9 @@ private struct LayerRow: View {
                 if node.isCopy {
                     // A copy of a component, in its violet wherever it is marked.
                     ComponentGlyph(size: 13).foregroundStyle(Theme.linked)
-                } else if node.isRepeatGrid { RepeatGridGlyph() } else if node.isMask { MaskGlyph(size: 15) } else { KindGlyph(kind: node.kind) }
+                } else if node.isRepeatGrid { RepeatGridGlyph() } else if node.isMask { MaskGlyph(size: 15) } else if node.isCombined, let how = node.combine {
+                    CombineGlyph(how: how, side: 8, step: 4).frame(width: 15, height: 15)
+                } else { KindGlyph(kind: node.kind) }
             }
             .foregroundStyle(selected ? Theme.ink : Theme.ink3)
 

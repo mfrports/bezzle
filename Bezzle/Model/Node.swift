@@ -573,13 +573,24 @@ nonisolated struct Node: Identifiable, Codable, Equatable, Sendable {
     /// look alike, each with its own words. See `TextSpan`; `runs` lays them onto `text`.
     var spans: [TextSpan]?
     /// What lies on an artboard or in a group, bottom first. A group's frame is always the box
-    /// around them, and it is never turned itself: its layers are.
+    /// around them, and it is never turned itself: its layers are. In a path, the shapes it was
+    /// combined of (`combine`), which are never drawn.
     var children: [Node] = []
     /// Paths only: the outline as SVG path data, drawn so that `pathBox` fills the frame.
     var path: String?
     var pathBox: CGRect?
     /// Paths only: whether overlapping parts of the outline cancel out, or all count as inside.
     var evenOdd: Bool?
+    /// Paths only: made of the shapes it holds, back first, combined this way; nil for a path of
+    /// its own. Its outline is worked out from them and kept in `path`. See `Combination`.
+    var combine: ShapeCombine?
+    /// Shapes combined only: the size its frame had when its outline was last made of them, and how
+    /// far its corner has moved, as the outline grew and shrank, from where they were first
+    /// measured. Shared, each lies by that first corner (`FlatDesign`), so one person changing the
+    /// outline while another changes one of the shapes never moves the others.
+    var madeIn: CGRect?
+    /// Shapes combined only: how far it was turned then; nil upright.
+    var madeTurned: Double?
     /// Groups only: the shape that cuts off what lies outside it, in the group's coordinates.
     /// (A list of one, as a layer cannot hold another directly.)
     var mask: [Node]?

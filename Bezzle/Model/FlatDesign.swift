@@ -192,7 +192,8 @@ nonisolated struct LayerField: @unchecked Sendable {
         LayerField("corners", \.corners), LayerField("cornerSmoothing", \.cornerSmoothing), LayerField("cornersNamed", \.cornersNamed),
         LayerField("rising", \.rising),
         LayerField("text", \.text), LayerField("style", \.style), LayerField("spans", \.spans), LayerField("path", \.path),
-        LayerField("pathBox", \.pathBox), LayerField("evenOdd", \.evenOdd), LayerField("mask", \.mask), LayerField("clipsToFirst", \.clipsToFirst),
+        LayerField("pathBox", \.pathBox), LayerField("evenOdd", \.evenOdd),
+        LayerField("combine", \.combine), LayerField("madeIn", \.madeIn), LayerField("madeTurned", \.madeTurned), LayerField("mask", \.mask), LayerField("clipsToFirst", \.clipsToFirst),
         LayerField("blur", \.blur), LayerField("blend", \.blend), LayerField("screen", \.screen), LayerField("hidden", \.hidden),
         LayerField("locked", \.locked), LayerField("clips", \.clips), LayerField("pinsLayers", \.pinsLayers), LayerField("dark", \.dark), LayerField("slideSize", \.slideSize),
         LayerField("transform3D", \.transform3D), LayerField("keepsDepth", \.keepsDepth),
@@ -295,6 +296,10 @@ nonisolated extension MotionKey {
 /// follows from what it holds, and fitting it again moves what it holds the other way; kept like
 /// this, a layer in a group stays put on its artboard through that, so one person's change to a
 /// group never moves a layer someone else put somewhere in it.
+///
+/// Shapes combined into one are kept in their own measure instead, from a corner that stays where
+/// it is as their outline grows and shrinks (`Node.madeIn`): they go with it wherever it is moved,
+/// by a Bezzle too old to know of them as well.
 nonisolated struct FlatDesign: Equatable, Sendable {
     struct Entry: Equatable, Sendable {
         var parent: UUID?
@@ -323,9 +328,12 @@ nonisolated struct FlatDesign: Equatable, Sendable {
         for node in nodes {
             let n = Self.alone(node, at: origin)
             entries[node.id] = Entry(parent: parent, node: n)
-            if !node.children.isEmpty { add(node.children, in: node.id, at: node.isGroup ? n.frame.origin : nil) }
+            if !node.children.isEmpty { add(node.children, in: node.id, at: n.isGroup ? n.frame.origin : Self.corner(of: n)) }
         }
     }
+
+    /// Where the shapes combined in a layer are measured from, to its frame's corner.
+    private static func corner(of node: Node) -> CGPoint? { node.isCombined ? node.madeIn?.origin : nil }
 
     /// A layer as it is kept here: without what it holds, and placed on its artboard.
     private static func alone(_ node: Node, at origin: CGPoint?) -> Node {
@@ -400,7 +408,7 @@ nonisolated struct FlatDesign: Equatable, Sendable {
         let board = n.frame.origin
         if let origin { n.frame.origin = n.frame.origin - origin }
         if n.isGroup, let mask = n.mask { n.mask = mask.map { Self.moved($0, by: CGPoint.zero - board) } }
-        n.children = (order[id] ?? []).compactMap { build($0, at: n.isGroup ? board : nil, &built) }
+        n.children = (order[id] ?? []).compactMap { build($0, at: n.isGroup ? board : Self.corner(of: n), &built) }
         return n
     }
 

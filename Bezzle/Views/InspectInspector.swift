@@ -1025,7 +1025,7 @@ private struct PaletteCard: View {
             guard !n.hidden else { return }
             for f in n.fills where f.image == nil && f.gradient == nil && f.named == nil { count[f.color, default: 0] += 1 }
             for b in n.borders where b.named == nil && b.gradient == nil { count[b.color, default: 0] += 1 }
-            n.children.forEach(visit)
+            if !n.isCombined { n.children.forEach(visit) }
         }
         doc.nodes.forEach(visit)
         let skip = Set(named.map(\.hex))

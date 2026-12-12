@@ -345,33 +345,14 @@ struct CombineButton: View {
     }
 
     var body: some View {
-        Canvas { ctx, size in
-            // On whole points, so the 1-point outlines fall on whole pixels.
-            let side: CGFloat = 9, step: CGFloat = 5
-            let x = ((size.width - side - step) / 2).rounded(), y = ((size.height - side - step) / 2).rounded()
-            let back = CGPath(roundedRect: CGRect(x: x, y: y, width: side, height: side), cornerWidth: 1.5, cornerHeight: 1.5, transform: nil)
-            let front = CGPath(roundedRect: CGRect(x: x + step, y: y + step, width: side, height: side), cornerWidth: 1.5, cornerHeight: 1.5, transform: nil)
-            let ink = hovering || on ? Theme.ink : Theme.ink2
-            guard let how else {
-                ctx.fill(Path(back.intersection(front)), with: .color(ink.opacity(0.3)))
-                for outline in [back, front] { ctx.stroke(Path(outline), with: .color(ink), lineWidth: 1) }
-                var swipe = Path()
-                swipe.move(to: CGPoint(x: x + 2.5, y: y + 3.5))
-                swipe.addQuadCurve(to: CGPoint(x: x + step + side - 2.5, y: y + step + side - 3.5), control: CGPoint(x: x + 9.5, y: y + 4.5))
-                ctx.stroke(swipe, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                return
-            }
-            let left = switch how {
-            case .union: back.union(front)
-            case .subtract: back.subtracting(front)
-            case .intersect: back.intersection(front)
-            case .exclude: back.symmetricDifference(front)
-            }
-            ctx.fill(Path(left), with: .color(ink.opacity(0.3)))
-            for outline in how == .union ? [left] : [back, front] {
-                ctx.stroke(Path(outline), with: .color(ink), lineWidth: 1)
+        Group {
+            if let how {
+                CombineGlyph(how: how)
+            } else {
+                BuildGlyph()
             }
         }
+        .foregroundStyle(hovering || on ? Theme.ink : Theme.ink2)
         .frame(width: 28, height: 28)
         .background(Circle().fill(Theme.ink.opacity(on ? 0.12 : hovering ? 0.08 : 0)))
         .contentShape(Circle())
@@ -382,6 +363,28 @@ struct CombineButton: View {
         .animation(Theme.quick, value: on)
         .accessibilityLabel(how?.title ?? "Build")
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// Two squares and a swipe across the pieces they make, for building.
+private struct BuildGlyph: View {
+    var body: some View {
+        Canvas { ctx, size in
+            // On whole points, so the 1-point outlines fall on whole pixels.
+            let side: CGFloat = 9, step: CGFloat = 5
+            let x = ((size.width - side - step) / 2).rounded(), y = ((size.height - side - step) / 2).rounded()
+            let back = CGPath(roundedRect: CGRect(x: x, y: y, width: side, height: side), cornerWidth: 1.5, cornerHeight: 1.5, transform: nil)
+            let front = CGPath(roundedRect: CGRect(x: x + step, y: y + step, width: side, height: side), cornerWidth: 1.5, cornerHeight: 1.5, transform: nil)
+            var pale = ctx
+            pale.opacity = 0.3
+            pale.fill(Path(back.intersection(front)), with: .foreground)
+            for outline in [back, front] { ctx.stroke(Path(outline), with: .foreground, lineWidth: 1) }
+            var swipe = Path()
+            swipe.move(to: CGPoint(x: x + 2.5, y: y + 3.5))
+            swipe.addQuadCurve(to: CGPoint(x: x + step + side - 2.5, y: y + step + side - 3.5), control: CGPoint(x: x + 9.5, y: y + 4.5))
+            ctx.stroke(swipe, with: .foreground, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+        }
+        .accessibilityHidden(true)
     }
 }
 

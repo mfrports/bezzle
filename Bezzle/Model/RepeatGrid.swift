@@ -370,7 +370,7 @@ extension RepeatGrid {
         var origin: CGPoint
 
         /// Where what it holds is placed from.
-        var inner: CGPoint { node.isGroup ? origin + node.frame.origin : origin }
+        var inner: CGPoint { node.wraps ? origin + node.frame.origin : origin }
     }
 
     private static func placed(_ root: Node) -> [UUID: Placed] {
@@ -465,7 +465,7 @@ extension RepeatGrid {
             insert(adopted, into: holder.node.id, at: p.index, in: &first)
         }
         // Layers moved up or down among the others in a group of the cell.
-        for (id, p) in now where p.node.isGroup {
+        for (id, p) in now where p.node.wraps {
             guard let q = then[id], p.node.children.map(\.id) != q.node.children.map(\.id) else { continue }
             let order = p.node.children.map { $0.id.mixed(key) }
             modify(&first, id.mixed(key)) { group in

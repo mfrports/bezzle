@@ -71,6 +71,7 @@ nonisolated enum DesignFile {
     static func read(_ url: URL) throws -> BezzleDocument {
         var doc = try JSONDecoder().decode(BezzleDocument.self, from: Data(contentsOf: url.appendingPathComponent(documentName)))
         doc.repairStyles()
+        doc.repairCombined()
         return doc
     }
 }

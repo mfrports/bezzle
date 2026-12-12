@@ -40,7 +40,7 @@ extension BezzleDocument {
     mutating func settle(_ ids: [UUID]) {
         for id in ids {
             guard let node = node(id), !node.isArtboard, let frame = absoluteFrame(of: id) else { continue }
-            if parent(of: id)?.isGroup == true { continue }
+            if parent(of: id)?.wraps == true { continue }
             let target = artboard(at: frame.center)?.id
             guard target != parent(of: id)?.id else { continue }
             if let n = detach(id) { attach(n, to: target) }
@@ -140,14 +140,16 @@ extension BezzleDocument {
         return group.id
     }
 
-    /// Takes the layers out of groups, each into its group's place, where they are, and returns them.
+    /// Takes the layers out of groups, each into its group's place, where they are, and returns
+    /// them. Shapes combined into one come apart the same way, the one at the back looking as they
+    /// did together, the others as each did before.
     @discardableResult
     mutating func ungroup(_ ids: [UUID]) -> [UUID] {
         var freed: [UUID] = []
         for id in ids {
-            guard let path = path(of: id), let group = node(id), group.isGroup else { continue }
+            guard let path = path(of: id), let group = node(id), group.wraps else { continue }
             // A group is never turned, so its layers only move by where it is.
-            let layers = group.children.map { child -> Node in
+            let layers = group.isCombined ? group.released : group.children.map { child -> Node in
                 var c = child
                 c.frame = c.frame.offsetBy(dx: group.frame.minX, dy: group.frame.minY)
                 return c

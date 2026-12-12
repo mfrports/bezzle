@@ -170,6 +170,27 @@ struct MCPTests {
         #expect(bench.store.selection == bench.a.children.map(\.id))
     }
 
+    @Test func combinedShapesStayShapes() async throws {
+        rect("Back", CGRect(x: 50, y: 50, width: 100, height: 100))
+        rect("Cutter", CGRect(x: 80, y: 80, width: 40, height: 40))
+        let told = await call("combine_shapes", ["layers": ["Back", "Cutter"], "operation": "subtract"])
+        #expect(!told.failed && told.text.contains(#""combined":"subtract""#))
+        let made = try #require(bench.a.children.first), outline = made.path
+        #expect(made.children.map(\.name) == ["Back", "Cutter"])
+        // Moved like any layer, the one that cuts cuts elsewhere.
+        _ = await call("update_layers", ["updates": [["layer": "Cutter", "x": 0, "y": 0]]])
+        #expect(bench.node("Cutter")?.frame.size == CGSize(width: 40, height: 40))
+        #expect(bench.a.children.first?.path != outline && bench.a.children.first?.isCombined == true)
+        // Combined another way later.
+        _ = await call("combine_shapes", ["layers": [made.id.uuidString], "operation": "union"])
+        #expect(bench.a.children.first?.combine == .union && bench.a.children.first?.id == made.id)
+        // Words are no shape, and stay outside.
+        bench.step { bench.store.add(Node(kind: .text, name: "Words", frame: CGRect(x: 0, y: 0, width: 50, height: 20)), onto: bench.a.id) }
+        #expect((await call("move_layers", ["layers": ["Words"], "parent": made.id.uuidString])).failed)
+        _ = await call("ungroup_layers", ["layers": [made.id.uuidString]])
+        #expect(bench.a.children.map(\.name) == ["Back", "Cutter", "Words"])
+    }
+
     @Test func groupingAndUngroupingKeepWhereLayersAre() async {
         rect("One", CGRect(x: 10, y: 10, width: 20, height: 20))
         rect("Two", CGRect(x: 60, y: 40, width: 20, height: 20))

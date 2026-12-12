@@ -10,6 +10,8 @@ enum Aspect: Hashable {
     /// Words bent into an arc, or riding a shape's outline. See `CurveCard`.
     case curve
     case corners, opacity, blur, depth, export
+    /// Shapes combined, or one of them. See `CombinedCard`.
+    case combined
     /// A mask, or a layer inside one. See `MaskCard`.
     case mask
     /// A copy of a component, or a layer in one. See `ComponentCard`.

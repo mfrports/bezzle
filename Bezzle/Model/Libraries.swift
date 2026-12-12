@@ -59,6 +59,7 @@ nonisolated struct LibraryContent: Sendable, Equatable {
         doc.components = masters.isEmpty ? nil : masters
         doc.styles = styles.isEmpty ? nil : styles
         doc.repairStyles()
+        doc.repairCombined()
         self.url = url
         self.name = name
         self.modified = modified

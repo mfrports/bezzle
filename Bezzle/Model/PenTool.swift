@@ -785,7 +785,7 @@ extension PenHost {
 
     /// The selected paths that can be closed or opened: those not locked.
     var closablePaths: [UUID] {
-        selection.filter { node($0)?.kind == .path && node($0)?.locked == false }
+        selection.filter { node($0)?.kind == .path && node($0)?.isCombined == false && node($0)?.locked == false }
     }
 }
 

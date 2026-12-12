@@ -264,7 +264,8 @@ extension BezzleDocument {
                     used.append(UsedColor(color: c.with(alpha: 1), key: key, count: 1))
                 }
             }
-            for child in n.children { visit(child) }
+            // Of shapes combined, only what they make is painted.
+            if !n.isCombined { for child in n.children { visit(child) } }
         }
         visit(top)
         return used

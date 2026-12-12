@@ -90,6 +90,7 @@ nonisolated func bz_open(_ p: UnsafeRawPointer, _ n: Int32) -> Int32 {
         do {
             var doc = try JSONDecoder().decode(BezzleDocument.self, from: data)
             doc.repairStyles()
+            doc.repairCombined()
             show(doc, anew: true)
             return answer(boardsAnswer(doc, extra: "," + PageKeeps.gone()))
         } catch {

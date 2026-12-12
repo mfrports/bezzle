@@ -17,7 +17,7 @@ extension BezzleDocument {
     /// the frontmost shape. What it holds has to overlap it, or would vanish.
     func maskPlan(_ ids: [UUID]) -> MaskPlan? {
         let doc = self
-        guard let ids = doc.groupable(ids), ids.count > 1 else { return nil }
+        guard let ids = doc.groupable(ids), ids.count > 1, !ids.contains(where: doc.isPart) else { return nil }
         let nodes = ids.compactMap { doc.node($0) }
         guard nodes.count == ids.count, !nodes.contains(where: \.locked) else { return nil }
         // Front to back.
@@ -37,6 +37,8 @@ extension BezzleDocument {
     func dipPlan(_ moving: [UUID], over target: UUID) -> MaskPlan? {
         let doc = self
         guard let node = doc.node(target), !node.locked, node.isMask || Mask.canHold(node), !moving.contains(target) else { return nil }
+        // One of the shapes combined is moved about among the others, and holds nothing.
+        guard !doc.isPart(target), !moving.contains(where: doc.isPart) else { return nil }
         let above = Set(doc.ancestors(of: target).map(\.id))
         guard !moving.contains(where: above.contains),
               !doc.ancestors(of: target).contains(where: \.isRepeatGrid), !node.isRepeatGrid,

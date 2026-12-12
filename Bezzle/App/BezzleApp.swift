@@ -308,16 +308,16 @@ struct BezzleCommands: Commands {
             Divider()
             Button("Union") { store?.combine(.union) }
                 .keyboardShortcut("u", modifiers: [.command, .option])
-                .disabled(store?.canCombine != true)
+                .disabled(store?.canChooseCombine != true)
             Button("Subtract") { store?.combine(.subtract) }
                 .keyboardShortcut("s", modifiers: [.command, .option])
-                .disabled(store?.canCombine != true)
+                .disabled(store?.canChooseCombine != true)
             Button("Intersect") { store?.combine(.intersect) }
                 .keyboardShortcut("i", modifiers: [.command, .option])
-                .disabled(store?.canCombine != true)
+                .disabled(store?.canChooseCombine != true)
             Button("Exclude Overlap") { store?.combine(.exclude) }
                 .keyboardShortcut("x", modifiers: [.command, .option])
-                .disabled(store?.canCombine != true)
+                .disabled(store?.canChooseCombine != true)
             Button(store?.building != nil ? "Done Building" : "Build with Pieces") {
                 guard let store else { return }
                 if store.building != nil { store.building = nil } else { store.startBuilding() }

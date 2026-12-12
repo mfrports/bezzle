@@ -197,7 +197,7 @@ extension Deck {
                     if deck.clips, !page.contains(Geometry.bounds(of: Node.with(n, frame: frame))) { return true }
                     if n.style?.sizing == .fixed, TextLayout.height(n, width: n.frame.width) > n.frame.height + 1 { return true }
                 }
-                let inner = n.isGroup ? origin + n.frame.origin : origin
+                let inner = n.wraps ? origin + n.frame.origin : origin
                 return n.children.contains { cut($0, at: inner) }
             }
             if deck.layers(of: p).contains(where: { cut($0, at: .zero) }) { broken.insert(p) }

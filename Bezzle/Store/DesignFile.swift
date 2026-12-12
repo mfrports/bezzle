@@ -45,6 +45,7 @@ nonisolated enum DesignFile {
         var doc = try JSONDecoder().decode(BezzleDocument.self, from: data)
         // Every layer named after a style looks as it does, however the file was last written.
         doc.repairStyles()
+        doc.repairCombined()
         return doc
     }
 

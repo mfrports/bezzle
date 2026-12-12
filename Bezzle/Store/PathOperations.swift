@@ -26,7 +26,7 @@ extension DocumentStore {
 
     /// Starts editing the points of the one selected path.
     func editPoints() {
-        guard selection.count == 1, let n = node(selection[0]), n.kind == .path, !n.locked else { return }
+        guard selection.count == 1, let n = node(selection[0]), n.kind == .path, !n.isCombined, !n.locked else { return }
         if tool != .pen { tool = .select }
         editingPath = n.id
     }
@@ -92,8 +92,11 @@ extension DocumentStore {
     /// Rectangles, ellipses and lines in the selection become paths, so their points can be
     /// edited, and texts the outlines of their letters.
     var canConvertToPath: Bool {
-        selection.contains { id in node(id).map { !$0.locked && $0.asPath() != nil } == true || outlinable(id) }
+        selection.contains { id in node(id).map(Self.becomesPath) == true || outlinable(id) }
     }
+
+    /// Whether a shape can become a path of its own: one that is none yet, or is several combined.
+    private static func becomesPath(_ n: Node) -> Bool { !n.locked && (n.isCombined || n.asPath() != nil) }
 
     /// Whether a text can become the outlines of its letters: one with letters to draw, whose
     /// words are its own alone. Those of a repeat grid's cell, a component's copy or a deck's
@@ -104,7 +107,7 @@ extension DocumentStore {
     }
 
     func convertToPath() {
-        let shapes = selection.filter { node($0)?.locked == false && node($0)?.asPath() != nil }
+        let shapes = selection.filter { node($0).map(Self.becomesPath) == true }
         let texts = selection.filter(outlinable)
         guard !shapes.isEmpty || !texts.isEmpty else { return }
         // Words being typed are the text's before it is outlined.
@@ -119,12 +122,14 @@ extension DocumentStore {
         if outlined.count < texts.count { NSSound.beep() }
         guard !shapes.isEmpty || !outlined.isEmpty else { return }
         edit("Convert to Path") { doc in
+            // Not `update`, which keeps where each layer is known: a group holds new layers, and
+            // shapes combined hold none any more.
             for id in shapes {
-                doc.update(id) { n in
-                    if let path = n.asPath() { n = path }
-                }
+                guard let at = doc.path(of: id) else { continue }
+                var n = doc[at]
+                if n.isCombined { n.flattenCombined() } else if let path = n.asPath() { n = path }
+                doc[at] = n
             }
-            // Not `update`, which keeps where each layer is known: a group holds new layers.
             for (id, made) in outlined {
                 if let at = doc.path(of: id) { doc[at] = made }
             }
@@ -133,15 +138,40 @@ extension DocumentStore {
 
     // MARK: Combining shapes
 
-    /// The ways overlapping shapes become one path (shared: `ShapeCombine`).
+    /// The ways overlapping shapes become one (shared: `ShapeCombine`).
     typealias Combine = ShapeCombine
 
     /// Whether the selection is two or more shapes and nothing else.
     var canCombine: Bool { doc.canCombine(selection) }
 
-    /// Makes the selected shapes one path, styled as the one at the back and lying where the
-    /// frontmost was. When nothing would be left of them, nothing changes.
+    /// How the one selected layer is combined, when it is shapes combined, or one of those.
+    var combination: Node? { doc.selectedCombination(selection) }
+
+    /// Whether the ways of combining do something: make the selection one, or combine it another way.
+    var canChooseCombine: Bool { canCombine || combination?.locked == false }
+
+    /// Combines the shapes the selection is about another way.
+    func recombine(_ how: Combine) {
+        guard let made = combination, made.combine != how, !made.locked else { return }
+        edit(how.title) { $0.recombine(made.id, how) }
+    }
+
+    /// Puts the shapes combined in a layer on their own again, selected.
+    func release(_ id: UUID) {
+        guard node(id)?.isCombined == true, node(id)?.locked == false else { return }
+        var freed: [UUID] = []
+        edit("Ungroup") { freed = $0.ungroup([id]) }
+        selection = freed
+    }
+
+    /// Makes the selected shapes one, styled as the one at the back and lying where the frontmost
+    /// was, which still holds each of them. Shapes combined already are combined this way instead.
+    /// When nothing would be left of them, nothing changes.
     func combine(_ how: Combine) {
+        if !canCombine, combination != nil {
+            recombine(how)
+            return
+        }
         guard canCombine, let made = doc.combined(selection, how) else {
             if canCombine { NSSound.beep() }
             return

@@ -607,7 +607,7 @@ extension Components {
         if inst.flipX == true { kids = kids.map { flip($0, horizontally: true, about: c.x) } }
         if inst.flipY == true { kids = kids.map { flip($0, horizontally: false, about: c.y) } }
         if let t = inst.turn, t != 0 { kids = kids.map { turn($0, by: t, about: c) } }
-        return kids
+        return kids.map { $0.settlingCombined() }
     }
 
     /// The other way: a copy's layers as they would lie in its component, turned back, flipped back
@@ -618,7 +618,7 @@ extension Components {
         if let t = inst.turn, t != 0 { kids = kids.map { turn($0, by: -t, about: c) } }
         if inst.flipY == true { kids = kids.map { flip($0, horizontally: false, about: c.y) } }
         if inst.flipX == true { kids = kids.map { flip($0, horizontally: true, about: c.x) } }
-        return Pinning.laidOut(kids, from: plan.to, to: plan.from, pins: plan.pins, key: plan.key)
+        return Pinning.laidOut(kids, from: plan.to, to: plan.from, pins: plan.pins, key: plan.key).map { $0.settlingCombined() }
     }
 
     /// A layer turned as `BezzleDocument.turned` turns it, and every copy of a component in it told
@@ -817,12 +817,22 @@ extension Components {
         }
     }
 
+    /// What is worked out from the shapes a layer is combined of.
+    private static let madeAgain: Set<String> = ["path", "pathBox", "madeIn", "madeTurned"]
+
     /// Whether two lists of layers are the same layers, alike in everything but `skip`.
     private static func alike(_ a: [Node], _ b: [Node], but skip: Set<String>) -> Bool {
         guard a.count == b.count else { return false }
         for (x, y) in zip(a, b) {
             guard x.id == y.id else { return false }
             if x == y { continue }
+            // Shapes combined are made again as they are sized and turned: alike when they hold the
+            // same shapes, taken along.
+            if x.isCombined, y.isCombined, !skip.contains("madeIn") {
+                for field in LayerField.all where !skip.contains(field.name) && !madeAgain.contains(field.name) && !field.same(x, y) { return false }
+                if skip.contains("path") ? !alike(x.children, y.children, but: skip) : !x.holdsSameShapes(as: y) { return false }
+                continue
+            }
             for field in LayerField.all where !skip.contains(field.name) && !field.same(x, y) { return false }
             if !alike(x.children, y.children, but: skip) { return false }
         }

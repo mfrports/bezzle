@@ -117,7 +117,19 @@ enum CanvasMenus {
             if nodes.count == 1, store.vector(of: nodes[0].id) != nil {
                 entries += [.separator, .item("Back to Picture") { store.backToPicture(nodes[0].id) }]
             }
-            if nodes.count == 1, nodes[0].kind == .path, !nodes[0].locked {
+            // The ways to combine shapes, showing on the canvas while each is pointed at.
+            if let made = store.combination, !made.locked {
+                entries.append(.separator)
+                for how in ShapeCombine.allCases {
+                    entries.append(.item(how.title, shortcut: how.shortcut, checked: made.combine == how, preview: { on in
+                        store.showPreview("combine.menu", reshaping: on && made.combine != how ? { $0.recombine(made.id, how) } : nil)
+                    }) {
+                        store.showPreview("combine.menu", reshaping: nil)
+                        store.recombine(how)
+                    })
+                }
+            }
+            if nodes.count == 1, nodes[0].kind == .path, !nodes[0].isCombined, !nodes[0].locked {
                 if store.editingPath == nodes[0].id {
                     entries += [.separator, .item("Done Editing Points", shortcut: "↩") { store.editingPath = nil }]
                 } else {

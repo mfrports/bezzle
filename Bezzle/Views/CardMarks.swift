@@ -57,6 +57,13 @@ struct CardMarks: View {
                     ctx.stroke(seen, with: .color(pencil.opacity(0.18)), lineWidth: 6)
                     ctx.stroke(seen, with: .color(pencil), lineWidth: 1.5)
                 }
+            case .combined:
+                // Each of the shapes, where it lies.
+                for (shape, _) in doc.partOutlines([id]) {
+                    let seen = Path(shape).applying(CGAffineTransform(scaleX: vp.zoom, y: vp.zoom).translatedBy(x: -vp.origin.x, y: -vp.origin.y))
+                    ctx.stroke(seen, with: .color(pencil.opacity(0.18)), lineWidth: 6)
+                    ctx.stroke(seen, with: .color(pencil), lineWidth: 1.5)
+                }
             case .border, .text, .path, .cell, .post:
                 ctx.stroke(outline, with: .color(pencil.opacity(0.18)), lineWidth: 6)
                 ctx.stroke(outline, with: .color(pencil), lineWidth: 1.5)

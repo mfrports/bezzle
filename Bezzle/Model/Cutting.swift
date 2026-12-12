@@ -105,9 +105,10 @@ extension BezzleDocument {
 nonisolated extension Node {
     /// The same layer as a path whose outline is `outline` on the canvas, its parent starting at
     /// `origin` there; its frame is in the parent, as any layer's. It keeps its turn and its look,
-    /// and a gradient stays where it lay.
+    /// and a gradient stays where it lay. Of shapes combined, it is the one path from then on.
     func reshaped(to outline: CGPath, origin o: CGPoint) -> Node? {
         guard var made = kind == .path ? self : asPath() else { return nil }
+        made.flattenCombined()
         // In the layer's own upright coordinates, so the path keeps its turn.
         var toFrame = placement.concatenating(CGAffineTransform(translationX: o.x, y: o.y)).inverted()
         guard let upright = outline.copy(using: &toFrame) else { return nil }

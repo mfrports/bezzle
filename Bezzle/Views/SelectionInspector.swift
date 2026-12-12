@@ -49,6 +49,8 @@ struct SelectionInspector: View {
         // Lines are all border and text is all colour, so those cannot be taken away from them.
         let fills = kinds.isDisjoint(with: [.artboard, .line, .group]), borders = kinds.isDisjoint(with: [.artboard, .text, .group])
         let live = liveAspects(nodes)
+        // One of the shapes combined has a place and an outline; the looks are what they make's.
+        let part = !onlyArtboards && nodes.contains { store.doc.isPart($0.id) }
         VStack(alignment: .leading, spacing: 8) {
             if nodes.count > 1 && !onlyArtboards {
                 arrangeCard(count: nodes.count, shapes: kinds.isSubset(of: [.rectangle, .ellipse, .path]))
@@ -81,6 +83,10 @@ struct SelectionInspector: View {
             } else if nodes.count == 1, let grid = store.grid(holding: first.id) {
                 GridCellCard(store: store, node: first, grid: grid)
             }
+            if let made = store.combination {
+                CombinedCard(store: store, made: made)
+                    .transition(.card)
+            }
             if nodes.count == 1, first.isMask {
                 MaskCard(store: store, group: first)
             } else if nodes.count == 1, let mask = store.doc.parent(of: first.id), mask.isMask, mask.children.first?.id != first.id {
@@ -99,9 +105,11 @@ struct SelectionInspector: View {
                 CurveCard(store: store, nodes: nodes, live: live.contains(.curve))
                     .transition(.card)
             }
-            if kinds == [.path] { PathCard(store: store, nodes: nodes) }
+            if kinds == [.path], !nodes.contains(where: \.isCombined) { PathCard(store: store, nodes: nodes) }
             if kinds == [.rectangle] { cornersCard(live: live.contains(.corners)) }
-            if !onlyArtboards {
+            if part {
+                EmptyView()
+            } else if !onlyArtboards {
                 opacityCard(live: live.contains(.opacity))
                 // Only what the layers have; the rest waits below as dashed cards.
                 // A pile of each kind there is several of, the top one first.

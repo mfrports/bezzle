@@ -32,10 +32,12 @@ extension BezzleDocument {
 /// post in front), and `zoom` (how near the pointer must come: 4 points on the screen, and 12
 /// for a mask's edge).
 struct Picking {
-    let doc: BezzleDocument
+    private(set) var doc: BezzleDocument
     var selection: [UUID] = []
     var fronts: [UUID: Int] = [:]
     var zoom: CGFloat = 1
+    /// Whether the shapes combined in a layer are reached by a press in the hole they leave.
+    var parts = true
 
     var tolerance: CGFloat { 4 / zoom }
 
@@ -73,9 +75,10 @@ struct Picking {
         return nil
     }
 
-    /// The group the selection is in, where clicks look first, as they do after a double click into it.
+    /// The group the selection is in, or the shapes combined it is one of, where clicks look
+    /// first, as they do after a double click into it.
     var enteredGroup: Node? {
-        guard let first = selection.first, let parent = doc.parent(of: first), parent.isGroup else { return nil }
+        guard let first = selection.first, let parent = doc.parent(of: first), parent.wraps else { return nil }
         return parent
     }
 
@@ -92,6 +95,8 @@ struct Picking {
 
     func hit(_ p: CGPoint, in group: Node) -> UUID? {
         guard let inner = doc.placed(p, inside: group.id) else { return nil }
+        // Shapes combined are never drawn: each is there as far as it reaches, filled or not.
+        if group.isCombined { return group.children.last { !$0.locked && covers($0, inner) }?.id }
         let eye = doc.eye(inside: group.id)
         if let holder = group.holder {
             guard Mask.inside(holder, inner, tolerance: tolerance) else { return nil }
@@ -117,9 +122,42 @@ struct Picking {
     /// usual. Anything lying over that group is picked as usual, as it is what the click meets.
     func pick(_ p: CGPoint) -> UUID? {
         if let id = pickedGhost(at: p) { return id }
-        if let group = enteredGroup, uncovered(group, at: p), let id = hit(p, in: group) { return id }
+        if let group = enteredGroup {
+            let sees = group.isCombined ? opened(group.id) : self
+            if sees.uncovered(group, at: p), let id = sees.hit(p, in: group) { return id }
+        }
         if let id = pickInOtherCell(p) { return id }
-        return hit(p)
+        return hit(p) ?? cutAway(at: p)
+    }
+
+    /// Whether one of the shapes combined lies at a point of what holds them.
+    private func covers(_ shape: Node, _ p: CGPoint) -> Bool {
+        guard !shape.hidden else { return false }
+        return shape.isGroup ? shape.children.contains { covers($0, p - shape.frame.origin) } : Mask.inside(shape, p, tolerance: tolerance)
+    }
+
+    /// The design with the shapes combined in a layer, and in those that is one of, there as far as
+    /// any of them reaches: a hole is where the shape that cuts it lies, and is taken hold of there.
+    private func opened(_ id: UUID) -> Picking {
+        var open = self
+        for n in doc.ancestors(of: id) + [doc.node(id)].compactMap({ $0 }) where n.isCombined {
+            open.doc.update(n.id) { n in
+                n.combine = .union
+                n.settleCombined(exactly: false)
+                n.fills = [Fill(color: .white)]
+                n.borders = []
+            }
+        }
+        return open
+    }
+
+    /// With only shapes combined selected, and nothing at a point that a click would pick: the one
+    /// of them lying there, though what it makes does not show there. So a circle cut out of a
+    /// square is dragged about by the hole it leaves.
+    private func cutAway(at p: CGPoint) -> UUID? {
+        guard parts, selection.count == 1, let made = doc.node(selection[0]), made.isCombined, !made.locked else { return nil }
+        let open = opened(made.id)
+        return open.uncovered(made, at: p) ? open.hit(p, in: made) : nil
     }
 
     /// Whether a click at a canvas point meets this group before anything else: at every level from

@@ -70,6 +70,7 @@ extension MCPTools {
             ("locked", node.locked ? true : nil),
             // What it is, as kind is, so a mask is told from a group in every answer.
             ("mask", node.isMask ? true : nil),
+            ("combined", node.combine.map { .string($0.rawValue) }),
         ]
         if node.kind == .text, let text = node.text {
             pairs.append(("text", .string(full || text.count <= 80 ? text : String(text.prefix(77)) + "…")))
@@ -91,7 +92,7 @@ extension MCPTools {
             let fills = node.fills
             pairs.append(("fill", fills.count > 1 ? .array(fills.map(fill)) : fill(node.fill)))
         }
-        if node.isContainer {
+        if node.unfolds {
             let count = BezzleDocument.layerCount(listed(in: node))
             if depth > 0, (budget?.left ?? 1) > 0 {
                 var children: [JSONValue] = []
@@ -407,6 +408,10 @@ extension MCPTools {
             guard let data = try Read.string(value("path"), "path") else { throw MCPError("path cannot be empty.") }
             let box = PathData.bounds(data)
             guard !box.isNull, box.minX.isFinite, box.width.isFinite, box.height.isFinite else { throw MCPError("path should be SVG path data, such as \"M 0 0 L 100 0 L 50 80 Z\".") }
+            if node.isCombined {
+                node.flattenCombined()
+                warnings.append("\(name) is the path given now, and no longer the shapes it was combined of.")
+            }
             node.path = data
             node.pathBox = box
             node.frame = box

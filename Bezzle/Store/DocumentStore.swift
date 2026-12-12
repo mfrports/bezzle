@@ -198,7 +198,7 @@ final class DocumentStore {
     /// Shape, any layer whose outline is points (`Node.canReshape`).
     func canEditPoints(of node: Node?) -> Bool {
         guard let node else { return false }
-        return animating ? node.canReshape : node.kind == .path
+        return animating ? node.canReshape : node.kind == .path && !node.isCombined
     }
 
     /// The layer whose picture is being moved and resized inside it, shown whole on the canvas.
@@ -372,6 +372,7 @@ final class DocumentStore {
         let before = Snapshot(doc: doc, selection: selection, fronts: fronts)
         var next = doc
         change(&next)
+        next.settleCombined(since: doc)
         next.syncGrids(since: doc, start: gestureStart?.doc)
         next.syncDecks(since: doc, fronts: fronts)
         let echo = next.syncComponents(since: doc, start: gestureStart?.doc)
@@ -497,6 +498,14 @@ final class DocumentStore {
     }
 
     private func selectionChanged() {
+        // Away from the design, shapes combined are one layer.
+        if prototyping {
+            let wholes = doc.wholes(selection)
+            if wholes != selection {
+                selection = wholes
+                return
+            }
+        }
         if let editing = editingText, !selection.contains(editing) { editingText = nil }
         if let editing = editingPath, selection != [editing] { editingPath = nil }
         if let editing = editingPicture, selection != [editing] { editingPicture = nil }
@@ -598,7 +607,10 @@ final class DocumentStore {
                 }
             }
         }
-        if regrown { shown.fitGroups() }
+        if regrown { shown.fitGroups() } else if preview.ids.contains(where: { doc.isPart($0) || doc.node($0)?.isCombined == true }) {
+            // One of the shapes combined shown otherwise shows in what they make.
+            shown.fitGroups(since: doc)
+        }
         return shown
     }
 
@@ -975,7 +987,7 @@ final class DocumentStore {
         // of them by the first of those, as this Mac alone knows which its shape was.
         next.keepMasks(since: old)
         next.reconcileComponents()
-        next.fitGroups(since: old)
+        next.fitGroups(since: old, taking: true)
         // Shape keys this Mac had, for an outline someone else changed meanwhile, go with it, as
         // this Mac alone knows they were made for the outline before.
         next.followOutlines(merging: old)

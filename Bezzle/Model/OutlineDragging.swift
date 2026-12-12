@@ -119,9 +119,10 @@ final class OutlineDragging {
     // MARK: - Corners
 
     /// The selected path's corner dots: each corner, and where its dot is on screen. On the round's
-    /// centre, or, for a sharp corner, a little way in; none on a path too small on screen to fit them.
+    /// centre, or, for a sharp corner, a little way in; none on a path too small on screen to fit
+    /// them, nor on shapes combined, whose corners are their shapes'.
     private func dots() -> [(BezierPath.Corner, CGPoint)] {
-        guard let n = single, n.kind == .path, let points = host.points(of: n.id), let frame = host.doc.absoluteFrame(of: n.id),
+        guard let n = single, n.kind == .path, !n.isCombined, let points = host.points(of: n.id), let frame = host.doc.absoluteFrame(of: n.id),
               max(frame.width, frame.height) * zoom >= 40 else { return [] }
         let corners = points.corners
         guard corners.count <= 64 else { return [] }

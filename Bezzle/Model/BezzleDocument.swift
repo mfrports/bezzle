@@ -173,6 +173,13 @@ nonisolated struct BezzleDocument: Codable, Equatable, Sendable {
         index = kept
     }
 
+    /// Changes what layers hold of their own, none of them going anywhere: the index stays good.
+    mutating func inPlace(_ change: (inout [Node]) -> Void) {
+        let kept = index
+        change(&nodes)
+        index = kept
+    }
+
     /// Every layer, each before what it holds.
     var allNodes: [Node] {
         func flatten(_ nodes: [Node]) -> [Node] { nodes.flatMap { [$0] + flatten($0.children) } }
@@ -276,7 +283,9 @@ nonisolated struct BezzleDocument: Codable, Equatable, Sendable {
             n.mask = n.mask?.map { flipped($0, horizontally: horizontally, about: inner) }
             return n
         }
-        let c = n.frame.center
+        // Shapes combined lie as the whole does now, before it is turned over.
+        n.bringShapesAlong()
+        let c = n.frame.center, corner = n.frame.origin
         n.frame = CGRect(center: horizontally ? CGPoint(x: 2 * axis - c.x, y: c.y) : CGPoint(x: c.x, y: 2 * axis - c.y), size: n.frame.size)
         // Not -0, which a file would keep.
         if n.rotation != 0 { n.rotation = Geometry.normalized(-n.rotation) }
@@ -296,6 +305,16 @@ nonisolated struct BezzleDocument: Codable, Equatable, Sendable {
                 let box = n.pathBox ?? PathData.bounds(data)
                 n.path = PathData.transformed(data, horizontally ? CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: box.minX + box.maxX, ty: 0)
                                                                  : CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: box.minY + box.maxY))
+            }
+            // The shapes it is made of, over the same line, still where they are from its corner.
+            if n.isCombined {
+                let inner = axis - (horizontally ? corner.x : corner.y), d = corner - n.frame.origin
+                n.children = n.children.map {
+                    var child = flipped($0, horizontally: horizontally, about: inner)
+                    child.frame = child.frame.offsetBy(dx: d.x, dy: d.y)
+                    return child
+                }
+                n.madeTurned = n.madeTurned.map { Geometry.normalized(-$0) }
             }
         default:
             break
@@ -385,51 +404,89 @@ nonisolated struct BezzleDocument: Codable, Equatable, Sendable {
     }
 
     /// Brings every group's frame back to the box around what it holds, without moving anything
-    /// on the canvas, and takes away groups left empty.
+    /// on the canvas, and takes away groups left empty. Shapes combined into one have their outline
+    /// made again where they changed, and are one shape again once only one is left.
     mutating func fitGroups() {
         Self.fit(&nodes, before: nil)
         fitMasters(before: nil)
     }
 
     /// Fits the components' groups too, which lie apart from the canvas.
-    private mutating func fitMasters(before: [Node]?) {
+    private mutating func fitMasters(before: [Node]?, others: Bool = false) {
         guard components != nil else { return }
-        Self.fit(&components!, before: before)
+        Self.fit(&components!, before: before, others: others)
         if components?.isEmpty == true { components = nil }
     }
 
     /// The same, only where something changed since `before`, which was fitted already. An
     /// artboard left alone compares equal at once, as it still shares its storage with before.
-    mutating func fitGroups(since before: BezzleDocument) {
+    /// With what others changed in it (`taking`), an outline another Bezzle made of shapes
+    /// combined stays as that made it.
+    mutating func fitGroups(since before: BezzleDocument, taking others: Bool = false) {
         // Fitting moves frames, not layers, so where each layer is stays known, unless a group
         // was left empty and went.
         let kept = index
-        if !Self.fit(&nodes, before: before.nodes) { index = kept }
-        fitMasters(before: before.components)
+        if !Self.fit(&nodes, before: before.nodes, others: others) { index = kept }
+        fitMasters(before: before.components, others: others)
     }
 
     /// Whether the two have the same layers in the same places, as far as can be told at once:
     /// false may only mean it was not worked out.
     func hasSameLayers(as other: BezzleDocument) -> Bool { index === other.index }
 
-    /// Returns whether any group was taken away.
+    /// Returns whether any layer was taken away, or went elsewhere.
     @discardableResult
-    private static func fit(_ nodes: inout [Node], before: [Node]?) -> Bool {
+    private static func fit(_ nodes: inout [Node], before: [Node]?, others: Bool = false) -> Bool {
         var removed = false
-        for i in nodes.indices where !nodes[i].children.isEmpty || nodes[i].isGroup {
+        var astray: [(after: Int, layers: [Node])] = [], gone: Set<UUID> = []
+        for i in nodes.indices where !nodes[i].children.isEmpty || nodes[i].isGroup || nodes[i].combine != nil {
             let was = before.flatMap { i < $0.count && $0[i].id == nodes[i].id ? $0[i] : nil }
             if let was, was == nodes[i] { continue }
-            if fit(&nodes[i].children, before: was?.children) { removed = true }
+            if fit(&nodes[i].children, before: was?.children, others: others) { removed = true }
             if nodes[i].isGroup { fitGroup(&nodes[i]) }
+            if nodes[i].isContainer { continue }
+            let held = nodes[i].children.map(\.id)
+            let out = fitCombined(&nodes[i], was: was, others: others)
+            if !out.isEmpty { astray.append((i, out)) }
+            // Its shapes all taken away, it goes with them.
+            if held.isEmpty, was?.isCombined == true, was?.children.isEmpty == false { gone.insert(nodes[i].id) }
+            if nodes[i].children.map(\.id) != held { removed = true }
         }
-        if nodes.contains(where: { $0.isGroup && $0.children.isEmpty }) {
-            nodes.removeAll { $0.isGroup && $0.children.isEmpty }
+        for (i, layers) in astray.reversed() { nodes.insert(contentsOf: layers, at: i + 1) }
+        if !gone.isEmpty || nodes.contains(where: { $0.isGroup && $0.children.isEmpty }) {
+            nodes.removeAll { $0.isGroup && $0.children.isEmpty || gone.contains($0.id) }
             removed = true
         }
         return removed
     }
 
-    private static func fitGroup(_ group: inout Node) {
+    /// Makes a layer that holds shapes combined fit them, and returns what it holds that cannot be
+    /// one of them, such as words, placed beside it. One with a single shape left is that shape. A
+    /// path holding shapes without saying how they are combined was changed and kept by a Bezzle
+    /// that does not know of them, and is the path that made of it.
+    private static func fitCombined(_ n: inout Node, was: Node?, others: Bool) -> [Node] {
+        guard n.isCombined else {
+            n.flattenCombined()
+            return []
+        }
+        let out = n.children.filter { !$0.isShape }.map { child -> Node in
+            var child = child
+            child.frame = child.frame.offsetBy(dx: n.frame.minX, dy: n.frame.minY)
+            return child
+        }
+        if !out.isEmpty { n.children.removeAll { !$0.isShape } }
+        for i in n.children.indices { n.children[i] = n.children[i].onlyShape }
+        switch n.children.count {
+        case 0: n.flattenCombined()
+        case 1: n = n.left(as: n.children[0])
+        default:
+            let changed = was.map { $0.combine != n.combine || $0.frame.size != n.frame.size || $0.rotation != n.rotation || $0.children != n.children }
+            n.settleCombined(exactly: !others && changed == true)
+        }
+        return out
+    }
+
+    static func fitGroup(_ group: inout Node) {
         // Words riding a shape in it go where the shape now is, before the group fits round them.
         group.followCurves()
         // A masked group is as big as its mask, and a mask as big as its shape.
