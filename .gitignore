@@ -5,3 +5,7 @@ xcuserdata/
 *.profraw
 # The subject matte, too large for git: made by Scripts/subject-matte/make.sh
 Bezzle/Canvas/BiRefNet.mlpackage/
+# What plans the background behind a subject, made by Scripts/background-fill/make.sh
+Bezzle/Canvas/LaMa.mlpackage/
+# What Python leaves beside the scripts it ran.
+__pycache__/
