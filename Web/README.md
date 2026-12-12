@@ -145,8 +145,8 @@ The sheet brought out three faults of the page's path operations (`pathOp` in
   round, so a hole filled by winding may close: a mail icon's lines came out as a filled block
   (2.73% of the sheet off, mean 5.42). Core Graphics promises a path that fills the same by
   either rule. Each contour is now turned by how deep it lies in the others (`wound`; CanvasKit's
-  `makeAsWinding` leaves them as they are). Windows' host hands on what Skia makes as it comes
-  (`pathOp` in `host.cpp`); whether its icons close up the same way was not tried.
+  `makeAsWinding` leaves them as they are). Windows' host does the same since 2026-12-12 (`wound` in
+  `host.cpp`): until then a circle subtracted from the middle of a square was filled in there.
 - Skia grows a line into an outline only as truly as a path shown at its own size needs: 0.17
   off at the heaviest weight on a box of 24, which is shown many times larger. It is asked for
   sixteen times as fine.

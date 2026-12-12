@@ -121,6 +121,8 @@ final class DesignCanvas {
     private let measurePill = Border()
     private let measureText = TextBlock()
     private let handles = (0..<8).map { _ in Rectangle() }
+    /// The shapes combined in what is picked, outlined.
+    private let partMarks = Canvas()
     private let handleShades = (0..<8).map { _ in Rectangle() }
     /// The handles shown, on the stage: each by its place in `WindowsCore.handleOrder` (a line's
     /// ends by 0 and 1).
@@ -280,6 +282,8 @@ final class DesignCanvas {
     /// Whether the last press went into the group it was on, which WinUI's double tap after it
     /// then leaves alone.
     private var pressEntered = false
+    /// One of the shapes combined that the last press picked while only what they make was picked.
+    private var wentInto: UUID?
     private var copyOffer: WindowsCore.CopyOffer?
     private var copyButtons: [(rect: CGRect, index: Int)] = []
     /// The offer's button under the pointer: a style's lights the layers it is about.
@@ -561,7 +565,7 @@ final class DesignCanvas {
         inspect.redraw = { [weak self] in self?.drawInspect() }
         flow.redraw = { [weak self] in self?.drawFlow() }
         flow.titleHit = { [weak self] p in self?.titleHit(p) }
-        flow.pick = { [weak self] p in self.flatMap { WindowsCore.pick(p, selection: $0.session.selection, zoom: $0.zoom) } }
+        flow.pick = { [weak self] p in self.flatMap { WindowsCore.pick(p, selection: $0.session.selection, zoom: $0.zoom, parts: false) } }
         flow.select = { [weak self] ids in
             guard let self else { return }
             self.session.select(ids, on: ids.first.flatMap(WindowsCore.board(of:)) ?? ids.first.flatMap(WindowsCore.boardIndex(of:)))
@@ -1515,6 +1519,24 @@ final class DesignCanvas {
         }
     }
 
+    /// The shapes combined in what is picked, or that what is picked is one of, outlined where they
+    /// lie, those cut away too, as that is where they are taken hold of (the Mac's drawParts).
+    private func drawParts(shown: Bool) {
+        let parts = shown ? WindowsCore.partOutlines(session.selection, zoom: zoom, pan: CGPoint(x: Double(pan.x), y: Double(pan.y))) : []
+        guard !parts.isEmpty || partMarks.children.size > 0 else { return }
+        if !holds(overlay, partMarks) {
+            partMarks.isHitTestVisible = false
+            overlay.children.insertAt(0, partMarks)
+        }
+        partMarks.children.clear()
+        for part in parts {
+            let xaml = "<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='\(part.data)' StrokeThickness='\(part.picked ? 1.5 : 1)' StrokeLineJoin='Round'/>"
+            guard let line = (try? XamlReader.load(xaml)) as? WinUI.Path else { continue }
+            line.stroke = Theme.brush(Theme.pencil, part.picked ? 1 : 0.5)
+            partMarks.children.append(line)
+        }
+    }
+
     private func placeOverlays() {
         if !overlaysAdded {
             overlay.children.append(hover)
@@ -1566,6 +1588,7 @@ final class DesignCanvas {
             path.stroke = Theme.brush(lines[k].copy ? Theme.linked : Theme.selection)
             path.visibility = .visible
         }
+        drawParts(shown: shown != nil)
         if let box = shown?.bounds {
             trace(bounds, box, closed: true)
             bounds.visibility = .visible
@@ -3622,7 +3645,7 @@ final class DesignCanvas {
     /// What a click at `p` on the stage picks, as the Mac picks it (`Picking`, shared): the group
     /// the selection lies in is looked in first.
     private func pick(_ p: CGPoint) -> UUID? {
-        titleHit(p) ?? WindowsCore.pick(inDesign(p), selection: session.selection, zoom: zoom)
+        titleHit(p) ?? WindowsCore.pick(inDesign(p), selection: session.selection, zoom: zoom, parts: session.mode == 0)
     }
 
     /// The artboard whose name is at `p` on the stage, as the Mac's titleHit: its name, 19 above
@@ -3650,7 +3673,7 @@ final class DesignCanvas {
     /// within four pixels of the first.
     private func secondPressOnGroup(_ p: CGPoint) -> Bool {
         guard !lastPressDragged, session.tool == .select, session.mode == 0, session.selection.count == 1,
-              let id = session.selection.first, WindowsCore.isGroup(id) else { return false }
+              let id = session.selection.first, WindowsCore.wraps(id) else { return false }
         return pick(p) == id
     }
 
@@ -3970,6 +3993,8 @@ final class DesignCanvas {
         }
         if let id = pick(p) {
             let board = WindowsCore.board(of: id)
+            wentInto = session.selection.count == 1 && session.selection[0] != id && WindowsCore.combination([id])?.id == session.selection[0] ? id
+                : (lastPress?.clicks ?? 1) >= 2 && wentInto == id ? id : nil
             if shift {
                 var picked = session.selection
                 if let i = picked.firstIndex(of: id) { picked.remove(at: i) } else { picked.append(id) }
@@ -4762,7 +4787,9 @@ final class DesignCanvas {
             penChanged()
             return
         }
-        if WindowsCore.isGroup(id), let inner = WindowsCore.pick(inDesign(p), inGroup: id, zoom: zoom) {
+        // The hole of shapes combined, where the first of the two clicks went into them.
+        if id == wentInto { return }
+        if WindowsCore.wraps(id), let inner = WindowsCore.pick(inDesign(p), inGroup: id, zoom: zoom) {
             session.select([inner], on: board)
             return
         }
@@ -5334,6 +5361,12 @@ final class DesignCanvas {
 
     /// The selected shapes made one, as the Arrange card's buttons do; a beep when they cannot be.
     private func combine(_ way: String) {
+        // Shapes combined already are combined this way instead.
+        if !WindowsCore.canCombine(session.selection), WindowsCore.combination(session.selection)?.locked == false {
+            WindowsCore.recombine(session.selection, way)
+            session.edited(board: session.board)
+            return
+        }
         guard WindowsCore.canCombine(session.selection) else { MessageBeep(0); return }
         guard let made = WindowsCore.combine(session.selection, way) else { MessageBeep(0); return }
         session.select([made], on: session.board)
@@ -5424,8 +5457,10 @@ final class DesignCanvas {
 
     private func delete() {
         guard !session.selection.isEmpty else { return }
+        // Of shapes combined, what is left of them stays in hand.
+        let made = WindowsCore.combination(session.selection)?.id
         WindowsCore.delete(session.selection)
-        session.select([], on: session.board)
+        session.select(made.flatMap { WindowsCore.board(of: $0) != nil ? [$0] : nil } ?? [], on: session.board)
         session.edited(board: session.board)
     }
 
@@ -5546,7 +5581,7 @@ final class DesignCanvas {
                 .item("Send to Back", shortcut: "Ctrl+Shift+[") { [weak self] in self?.arrange(.back) },
                 .separator,
             ]
-            let canGroup = WindowsCore.canGroup(selection), canUngroup = selection.contains(where: WindowsCore.isGroup)
+            let canGroup = WindowsCore.canGroup(selection), canUngroup = selection.contains(where: WindowsCore.wraps)
             if canGroup { entries.append(.item("Group", shortcut: "Ctrl+G") { [weak self] in self?.group() }) }
             if canUngroup { entries.append(.item("Ungroup", shortcut: "Ctrl+Shift+G") { [weak self] in self?.ungroup() }) }
             // Masks, as the Mac's menu has them: pointed at, the mask shows made.
@@ -5585,6 +5620,16 @@ final class DesignCanvas {
             // Texts: the Mac's Format menu.
             if session.selectedLayers.contains(where: \.isText), WindowsCore.canFormat(selection) {
                 entries += formatEntries()
+                entries.append(.separator)
+            }
+            // The ways to combine shapes, showing on the canvas while each is pointed at.
+            if let made = WindowsCore.combination(selection), !made.locked {
+                for way in WindowsCore.combines {
+                    entries.append(.item(WindowsCore.combineName(way), shortcut: WindowsCore.combineKey(way), checked: way == made.way, preview: { [weak self] on in
+                        WindowsCore.previewRecombine(selection, way, on)
+                        self?.session.previewed(board: nil)
+                    }) { [weak self] in self?.combine(way) })
+                }
                 entries.append(.separator)
             }
             // Shapes and texts as paths, as the Mac's menu has it (a path itself has its points).
@@ -5851,6 +5896,13 @@ final class DesignCanvas {
                 args.handled = true
                 session.select(held, on: held.first.flatMap(WindowsCore.board(of:)) ?? session.board)
                 session.changed()
+                return
+            }
+            // On shapes combined, it picks the frontmost of them, the first that cuts.
+            if penKey == "enter", session.tool == .select, session.mode == 0, pen.editingPath == nil, drag == nil, !builder.active,
+               let part = WindowsCore.frontPart(session.selection) {
+                args.handled = true
+                session.select([part], on: session.board)
                 return
             }
             // Building before the knife and the pen: Enter and Escape end it, or the drag.

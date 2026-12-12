@@ -172,6 +172,7 @@ public enum WindowsCore {
     nonisolated static func readDocument(_ json: URL) throws -> BezzleDocument {
         var doc = try JSONDecoder().decode(BezzleDocument.self, from: Data(contentsOf: json))
         doc.repairStyles()
+        doc.repairCombined()
         return doc
     }
 

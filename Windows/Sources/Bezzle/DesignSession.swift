@@ -130,6 +130,10 @@ final class DesignSession {
             // inspected or animated, all is from the front again, as on the Mac. Before the film
             // lays its artboard out, which it does from the design as it is looked at.
             if mode != 0, WindowsCore.using(slot, { WindowsCore.lookFromTheFront() }) { previewed(board: nil) }
+            if mode != 0 {
+                let wholes = WindowsCore.using(slot, { WindowsCore.wholes(selection) })
+                if wholes != selection { select(wholes, on: board) }
+            }
             inspect.on = mode == 2
             flow.on = mode == 1
             if mode != 0 { develop.on = false }
@@ -363,7 +367,8 @@ final class DesignSession {
     func select(_ ids: [UUID], on board: Int?) {
         // A layer of a deck's post behind brings that post to the front, as on the Mac.
         let fronts = WindowsCore.fronts
-        let ids = WindowsCore.selecting(ids)
+        // Away from the design, shapes combined are one layer.
+        let ids = WindowsCore.selecting(mode == 0 ? ids : WindowsCore.wholes(ids))
         selection = ids
         if WindowsCore.fronts != fronts { previewed(board: nil) }
         pen.selection = ids

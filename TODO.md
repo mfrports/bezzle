@@ -394,6 +394,28 @@ window, only in tests and in pictures the renderer made. What that left:
 - **Not looked at on the Mac:** whether the 3D card's row cuts "Layers keep their depth" (Windows
   uses a wrapping row).
 
+## Combined shapes
+
+Built 2026-12-12 (`README.md` › Combined shapes): shapes combined stay shapes and can be moved
+afterwards. What that left:
+
+- **Imported ones arrive as plain paths:** Adobe XD's compound shapes and Sketch's shape groups keep
+  their parts in the file, and Bezzle still takes only the outline they make (`XDImporter`, the
+  `compound` case; `SketchImporter`). It needs a real .xd file with combined shapes, which this Mac
+  does not have, to see how XD writes the parts and how they are combined.
+- **On Windows**, Escape does not go from one of the shapes out to what they make, as it lets go of
+  nothing in Design there (3D scenes, above); a click beside them does. Tried in the VM: dragged by
+  the hole, entered by a double click and by Enter, the card, the menu, Undo, Prototype. Not tried:
+  a live room between a Mac and a PC, whose outlines of the same shapes differ in their points (the
+  Mac's tests stand in for the PC's).
+- **Keys right after a click on the canvas on Windows** (found beside this, 1.9.6 does the same): in
+  the VM, with simulated input, a click on a layer and then an arrow or Enter did nothing until
+  something in the inspector had been clicked. Whether it is so with a real mouse and keyboard was
+  not tried; if it is, the click leaves the focus nowhere (`root.focus(.pointer)` in
+  `DesignCanvas.swift`).
+- **The welcome tour** teaches combining as before, and does not say that the shapes can still be moved.
+- **The help and the website** say nothing of it yet; they follow with the release that has it.
+
 ## The welcome tour
 
 - **Windows releases 1.5 to 1.7 shipped the tour without its photo** (grey boxes in Photo editing,

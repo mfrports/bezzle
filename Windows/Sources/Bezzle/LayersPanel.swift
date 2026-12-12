@@ -19,9 +19,9 @@ final class LayersPanel {
     /// Which rows are folded, as on the Mac: groups are shut until opened, artboards open until shut.
     private var openGroups: Set<UUID> = []
     private var collapsed: Set<UUID> = []
-    private func isShut(_ id: UUID, isGroup: Bool) -> Bool { isGroup ? !openGroups.contains(id) : collapsed.contains(id) }
-    private func toggle(_ id: UUID, isGroup: Bool) {
-        if isGroup {
+    private func isShut(_ id: UUID, wraps: Bool) -> Bool { wraps ? !openGroups.contains(id) : collapsed.contains(id) }
+    private func toggle(_ id: UUID, wraps: Bool) {
+        if wraps {
             if openGroups.contains(id) { openGroups.remove(id) } else { openGroups.insert(id) }
         } else {
             if collapsed.contains(id) { collapsed.remove(id) } else { collapsed.insert(id) }
@@ -101,7 +101,7 @@ final class LayersPanel {
             revealed = session.selection
             for id in session.selection {
                 for holder in WindowsCore.holders(of: id) {
-                    if holder.isGroup { openGroups.insert(holder.id) } else { collapsed.remove(holder.id) }
+                    if holder.wraps { openGroups.insert(holder.id) } else { collapsed.remove(holder.id) }
                 }
             }
         }
@@ -116,7 +116,7 @@ final class LayersPanel {
             let byID = Dictionary(layers.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             count = layers.filter { $0.depth == 0 }.count
             // Front first, as the Mac lists them (the shared `Node.listed`).
-            for r in WindowsCore.rows(board: board.index, isShut: { [unowned self] id, group in self.isShut(id, isGroup: group) }) {
+            for r in WindowsCore.rows(board: board.index, isShut: { [unowned self] id, wraps in self.isShut(id, wraps: wraps) }) {
                 guard let layer = byID[r.id] else { continue }
                 planned.append((layer, nil, r.depth, r.parent, board.index))
             }
@@ -131,7 +131,7 @@ final class LayersPanel {
                 }
                 let layers = WindowsCore.layers(board: index)
                 let byID = Dictionary(layers.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-                for r in WindowsCore.rows(board: index, isShut: { [unowned self] id, group in self.isShut(id, isGroup: group) }) {
+                for r in WindowsCore.rows(board: index, isShut: { [unowned self] id, wraps in self.isShut(id, wraps: wraps) }) {
                     guard let layer = byID[r.id] else { continue }
                     planned.append((layer, nil, r.depth, r.parent, index))
                 }
@@ -140,7 +140,7 @@ final class LayersPanel {
         var state = "\(Theme.ink) \(board?.index ?? -1) \(board?.name ?? "") \(count) \(session.board ?? -1) \(renaming?.uuidString ?? "") \(session.selection)"
         for p in planned {
             if let l = p.layer {
-                state += "|\(l.id) \(p.index) \(p.depth) \(l.kind) \(l.hidden) \(l.locked) \(l.isCopy) \(l.isContainer) \(l.isContainer && isShut(l.id, isGroup: l.kind == "group")) \(l.name)"
+                state += "|\(l.id) \(p.index) \(p.depth) \(l.kind) \(l.hidden) \(l.locked) \(l.isCopy) \(l.combine ?? "") \(l.unfolds) \(l.unfolds && isShut(l.id, wraps: l.wraps)) \(l.name)"
             } else if let b = p.board {
                 state += "|artboard \(b.index) \(b.name)"
             }
@@ -198,8 +198,8 @@ final class LayersPanel {
         let chevron = Border()
         chevron.width = 14
         chevron.height = 14
-        if layer.isContainer {
-            chevron.child = Glyphs.view(Glyphs.chevron(open: !isShut(layer.id, isGroup: layer.kind == "group")), size: 9, brush: Theme.ink(3))
+        if layer.unfolds {
+            chevron.child = Glyphs.view(Glyphs.chevron(open: !isShut(layer.id, wraps: layer.wraps)), size: 9, brush: Theme.ink(3))
             chevron.padding = Theme.inset(2.5)
             chevron.background = Theme.clear
             chevron.pointerPressed.addHandler { _, args in args?.handled = true }
@@ -207,14 +207,18 @@ final class LayersPanel {
                 args?.handled = true
                 DispatchQueue.main.async { MainActor.assumeIsolated {
                     guard let self else { return }
-                    self.toggle(layer.id, isGroup: layer.kind == "group")
+                    self.toggle(layer.id, wraps: layer.wraps)
                     self.show()
                 } }
             }
         }
         line.children.append(chevron)
         let glyph = layer.isCopy ? Theme.brush(Theme.linked) : Theme.ink(selected ? 1 : 3)
-        line.children.append(Glyphs.view(Glyphs.kind(layer.kind), size: 15, brush: glyph))
+        if let way = layer.combine {
+            line.children.append(Glyphs.combine(way, room: 15, side: 8, step: 4, brush: glyph))
+        } else {
+            line.children.append(Glyphs.view(Glyphs.kind(layer.kind), size: 15, brush: glyph))
+        }
         let room = Theme.layersWidth - 16 - 86 - Double(depth) * 18
         if renaming == layer.id {
             line.children.append(renameField(layer, width: room))
@@ -269,7 +273,7 @@ final class LayersPanel {
             guard let self, let d = self.dragging, d.id == layer.id, let p = try? args?.getCurrentPoint(self.rows)?.position else { return }
             guard d.moved || abs(Double(p.y) - d.from) >= 4 else { return }
             self.dragging?.moved = true
-            let found = WindowsCore.dropPlace(layer.id, at: Double(p.y), board: board, isShut: { [unowned self] id, group in self.isShut(id, isGroup: group) })
+            let found = WindowsCore.dropPlace(layer.id, at: Double(p.y), board: board, isShut: { [unowned self] id, wraps in self.isShut(id, wraps: wraps) })
             self.dragging?.place = found?.place
             self.showMark(found)
         }
@@ -282,9 +286,9 @@ final class LayersPanel {
             args?.handled = true
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 if !self.session.selection.contains(layer.id) { self.session.select([layer.id], on: board) }
-                WindowsCore.drop(layer.id, at: place, board: board, isShut: { [unowned self] id, group in self.isShut(id, isGroup: group) })
+                WindowsCore.drop(layer.id, at: place, board: board, isShut: { [unowned self] id, wraps in self.isShut(id, wraps: wraps) })
                 // A group let go onto opens, to show the layer where it went.
-                if case .onto(let i) = place, i < self.listed.count, WindowsCore.isGroup(self.listed[i].id) { self.openGroups.insert(self.listed[i].id) }
+                if case .onto(let i) = place, i < self.listed.count, WindowsCore.wraps(self.listed[i].id) { self.openGroups.insert(self.listed[i].id) }
                 self.session.edited(board: board)
             } }
         }

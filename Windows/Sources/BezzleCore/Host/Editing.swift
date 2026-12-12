@@ -29,6 +29,7 @@ enum Editing {
     static func edited(_ doc: BezzleDocument, start: BezzleDocument?, _ change: (inout BezzleDocument) -> Void) -> BezzleDocument {
         var next = doc
         change(&next)
+        next.settleCombined(since: doc)
         next.syncGrids(since: doc, start: start)
         next.syncDecks(since: doc, fronts: WindowsCore.fronts)
         lastEcho = next.syncComponents(since: doc, start: start)
@@ -130,7 +131,12 @@ extension WindowsCore {
         public let depth: Int
         public let frame: CGRect
         public let rotation: Double
-        public let isContainer: Bool
+        /// Whether the list shows what it holds under it: an artboard, a group, shapes combined.
+        public let unfolds: Bool
+        /// Whether what it holds is gone into by a double click: a group, or shapes combined.
+        public let wraps: Bool
+        /// How shapes combined are (`WindowsCore.combines`); nil for anything else.
+        public let combine: String?
         public let isText: Bool
         public let hidden: Bool
         public let locked: Bool
@@ -194,7 +200,7 @@ extension WindowsCore {
     private static func layer(_ n: Node, parent: UUID?, depth: Int, frame f: CGRect) -> Layer {
         let style = n.kind == .text ? n.style : nil
         return Layer(id: n.id, name: n.name, parent: parent, depth: depth, frame: f, rotation: n.rotation,
-                     isContainer: n.isContainer, isText: n.kind == .text, hidden: n.hidden, locked: n.locked,
+                     unfolds: n.unfolds, wraps: n.wraps, combine: n.isCombined ? n.combine?.rawValue : nil, isText: n.kind == .text, hidden: n.hidden, locked: n.locked,
                      kind: n.kind.rawValue, isCopy: n.isCopy, opacity: n.opacity, cornerRadius: Double(n.cornerRadius),
                      cornersDiffer: n.corners != nil,
                      fill: Paint(on: n.fill.on, hex: hex(n.fill.color), alpha: n.fill.color.a, picture: n.fill.image != nil, gradient: n.fill.gradient != nil),

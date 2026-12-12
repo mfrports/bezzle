@@ -8,9 +8,10 @@ extension WindowsCore {
 
     /// What a click at `p` on the canvas picks, as the Mac picks it: with `selection` as it is,
     /// the group it lies in is looked in first.
-    public static func pick(_ p: CGPoint, selection: [UUID], zoom: Double) -> UUID? {
+    /// Without `parts`, shapes combined are one layer, as they are away from the design.
+    public static func pick(_ p: CGPoint, selection: [UUID], zoom: Double, parts: Bool = true) -> UUID? {
         guard let doc = design else { return nil }
-        return Picking(doc: doc, selection: selection, fronts: fronts, zoom: CGFloat(zoom)).pick(p)
+        return Picking(doc: doc, selection: selection, fronts: fronts, zoom: CGFloat(zoom), parts: parts).pick(p)
     }
 
     /// The topmost layer under `p` on the canvas that a click would select, groups not gone into
@@ -22,7 +23,7 @@ extension WindowsCore {
 
     /// What a double click on a group picks inside it, one level down.
     public static func pick(_ p: CGPoint, inGroup id: UUID, zoom: Double) -> UUID? {
-        guard let doc = design, let group = doc.node(id), group.isGroup else { return nil }
+        guard let doc = design, let group = doc.node(id), group.wraps else { return nil }
         return Picking(doc: doc, fronts: fronts, zoom: CGFloat(zoom)).hit(p, in: group)
     }
 
@@ -58,9 +59,11 @@ extension WindowsCore {
         return doc.nodes.firstIndex { $0.id == top }
     }
 
-    public static func isGroup(_ id: UUID) -> Bool { design?.node(id)?.isGroup == true }
+    /// Whether a double click goes into a layer: a group, or shapes combined.
+    public static func wraps(_ id: UUID) -> Bool { design?.node(id)?.wraps == true }
     public static func isText(_ id: UUID) -> Bool { design?.node(id)?.kind == .text }
-    public static func isPath(_ id: UUID) -> Bool { design?.node(id)?.kind == .path }
+    /// Whether a layer is a path with points of its own, which shapes combined are not.
+    public static func isPath(_ id: UUID) -> Bool { design?.node(id).map { $0.kind == .path && !$0.isCombined } == true }
 
     /// What the Path card shows of the selected paths: whether any is filled (only a fill shows
     /// where the outline crosses itself), and whether all cut their overlaps out.
@@ -263,7 +266,7 @@ extension WindowsCore {
     /// The groups among them taken apart (a repeat grid has its own way out); what was in them.
     public static func ungroup(_ ids: [UUID]) -> [UUID] {
         guard let doc = design else { return [] }
-        let groups = ids.filter { doc.node($0).map { $0.isGroup && !$0.isRepeatGrid } == true }
+        let groups = ids.filter { doc.node($0).map { $0.wraps && !$0.isRepeatGrid } == true }
         guard !groups.isEmpty else { return [] }
         var freed: [UUID] = []
         edit { freed = $0.ungroup(groups) }
@@ -332,7 +335,7 @@ extension WindowsCore {
 
     /// The rows of the artboard at `board`, top first, as the Mac lists them (`Node.listed`: a
     /// repeat grid only its first cell); what `isShut` folds lists nothing under it.
-    public static func rows(board: Int, isShut: (UUID, _ isGroup: Bool) -> Bool) -> [ListedRow] {
+    public static func rows(board: Int, isShut: (UUID, _ wraps: Bool) -> Bool) -> [ListedRow] {
         listed(board: board, isShut: isShut).map { ListedRow(id: $0.id, depth: $0.depth, parent: $0.parent) }
     }
 
@@ -342,7 +345,7 @@ extension WindowsCore {
         func add(_ nodes: [Node], depth: Int, parent: UUID?) {
             for node in nodes.reversed() {
                 out.append(ListedLayer(node: node, depth: depth, parent: parent))
-                if node.isContainer, !isShut(node.id, node.isGroup) { add(node.listed(fronts: fronts), depth: depth + 1, parent: node.id) }
+                if node.unfolds, !isShut(node.id, node.wraps) { add(node.listed(fronts: fronts), depth: depth + 1, parent: node.id) }
             }
         }
         // A layer on the canvas is listed itself, before what it holds.
@@ -353,7 +356,7 @@ extension WindowsCore {
     private static func dropping(board: Int, isShut: @escaping (UUID, Bool) -> Bool) -> LayerDrop? {
         guard let doc = design, board >= 0, board < doc.nodes.count else { return nil }
         return LayerDrop(doc: doc, rows: listed(board: board, isShut: isShut), board: doc.nodes[board].isArtboard ? doc.nodes[board] : nil,
-                         isShut: { isShut($0.id, $0.isGroup) })
+                         isShut: { isShut($0.id, $0.wraps) })
     }
 
     /// Where the row of `id`, dragged to `y` in the list (from the top of its first row), would
@@ -419,7 +422,7 @@ extension WindowsCore {
 
 extension WindowsCore {
     /// The artboards and groups a layer is in, outermost first, and which of them are groups.
-    public static func holders(of id: UUID) -> [(id: UUID, isGroup: Bool)] {
-        (design?.ancestors(of: id) ?? []).map { ($0.id, $0.isGroup) }
+    public static func holders(of id: UUID) -> [(id: UUID, wraps: Bool)] {
+        (design?.ancestors(of: id) ?? []).map { ($0.id, $0.wraps) }
     }
 }

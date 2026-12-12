@@ -127,6 +127,114 @@ void writePath(const SkPath& path, std::vector<double>& out) {
 
 SkPathFillType fillOf(double rule) { return rule == 1 ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding; }
 
+/// What Skia combines or makes simple is for filling even-odd: its contours lie beside one another
+/// but run either way round, so a hole filled by winding may close. Core Graphics promises a path
+/// that fills the same by either rule, and the app's code counts on it: a circle cut out of the
+/// middle of a square was filled in again. So each contour is turned by how deep it lies in the
+/// others, the outermost one way, a hole in it the other, an island in the hole as the outermost:
+/// as bezzle.mjs's wound.
+std::vector<double> wound(const std::vector<double>& cmds) {
+    struct Segment { int verb; double v[6]; };
+    struct Contour {
+        double start[2];
+        std::vector<Segment> segments;
+        bool closed = false;
+        double area = 0, box[4] = {INFINITY, INFINITY, -INFINITY, -INFINITY}, on[2];
+        std::vector<double> cmds;
+        std::optional<SkPath> path;
+        int depth = 0;
+    };
+    const size_t counts[] = {2, 2, 4, 5, 6};
+    std::vector<Contour> contours;
+    for (size_t i = 0; i < cmds.size();) {
+        const int verb = int(cmds[i++]);
+        if (verb == kClose) { if (!contours.empty()) contours.back().closed = true; continue; }
+        if (verb < kMove || verb > kCubic || i + counts[verb] > cmds.size()) return cmds;
+        if (verb == kMove) {
+            Contour c;
+            c.start[0] = cmds[i]; c.start[1] = cmds[i + 1];
+            contours.push_back(std::move(c));
+        } else {
+            if (contours.empty()) return cmds;
+            Segment s{verb, {}};
+            std::copy_n(cmds.begin() + std::ptrdiff_t(i), counts[verb], s.v);
+            contours.back().segments.push_back(s);
+        }
+        i += counts[verb];
+    }
+    if (contours.size() < 2) return cmds;
+    struct Point { double x, y; };
+    auto end = [](const Segment& s) {
+        return s.verb == kCubic ? Point{s.v[4], s.v[5]} : s.verb == kLine ? Point{s.v[0], s.v[1]} : Point{s.v[2], s.v[3]};
+    };
+    auto at = [](const Segment& s, Point from, double t) {
+        const double u = 1 - t, *v = s.v;
+        switch (s.verb) {
+            case kLine: return Point{from.x * u + v[0] * t, from.y * u + v[1] * t};
+            case kQuad: return Point{from.x * u * u + 2 * v[0] * u * t + v[2] * t * t, from.y * u * u + 2 * v[1] * u * t + v[3] * t * t};
+            case kConic: {
+                const double w = 2 * v[4] * u * t, k = u * u + w + t * t;
+                return Point{(from.x * u * u + v[0] * w + v[2] * t * t) / k, (from.y * u * u + v[1] * w + v[3] * t * t) / k};
+            }
+            default:
+                return Point{from.x * u * u * u + 3 * v[0] * u * u * t + 3 * v[2] * u * t * t + v[4] * t * t * t,
+                             from.y * u * u * u + 3 * v[1] * u * u * t + 3 * v[3] * u * t * t + v[5] * t * t * t};
+        }
+    };
+    for (auto& c : contours) {
+        // Its area with its sign, its curves taken in eight steps each, and the box it lies in.
+        Point from{c.start[0], c.start[1]}, last = from;
+        auto step = [&](Point p) {
+            c.area += last.x * p.y - p.x * last.y;
+            c.box[0] = std::min(c.box[0], p.x); c.box[1] = std::min(c.box[1], p.y);
+            c.box[2] = std::max(c.box[2], p.x); c.box[3] = std::max(c.box[3], p.y);
+            last = p;
+        };
+        for (const auto& s : c.segments) {
+            if (s.verb == kLine) step(end(s)); else for (int k = 1; k <= 8; k++) step(at(s, from, k / 8.0));
+            from = end(s);
+        }
+        step({c.start[0], c.start[1]});
+        // A point of its own, away from its corners, where another contour may touch it.
+        const Point on = c.segments.empty() ? Point{c.start[0], c.start[1]} : at(c.segments[0], {c.start[0], c.start[1]}, 0.5);
+        c.on[0] = on.x; c.on[1] = on.y;
+        c.cmds = {double(kMove), c.start[0], c.start[1]};
+        for (const auto& s : c.segments) {
+            c.cmds.push_back(double(s.verb));
+            c.cmds.insert(c.cmds.end(), s.v, s.v + counts[s.verb]);
+        }
+        if (c.closed) c.cmds.push_back(double(kClose));
+    }
+    for (auto& c : contours) {
+        for (auto& o : contours) {
+            if (&o == &c || o.segments.empty() || c.on[0] < o.box[0] || c.on[0] > o.box[2] || c.on[1] < o.box[1] || c.on[1] > o.box[3]) continue;
+            if (!o.path) o.path = readPath(o.cmds.data(), o.cmds.size(), SkPathFillType::kWinding);
+            if (o.path->contains(float(c.on[0]), float(c.on[1]))) c.depth++;
+        }
+    }
+    std::vector<double> out;
+    out.reserve(cmds.size());
+    for (const auto& c : contours) {
+        if (c.area == 0 || (c.area > 0) == (c.depth % 2 == 0)) { out.insert(out.end(), c.cmds.begin(), c.cmds.end()); continue; }
+        // The other way round: from its last point back to its first, each curve's handles swapped.
+        std::vector<Point> ends = {{c.start[0], c.start[1]}};
+        for (const auto& s : c.segments) ends.push_back(end(s));
+        out.insert(out.end(), {double(kMove), ends.back().x, ends.back().y});
+        for (size_t k = c.segments.size(); k-- > 0;) {
+            const auto& s = c.segments[k];
+            const Point to = ends[k];
+            switch (s.verb) {
+                case kLine: out.insert(out.end(), {double(kLine), to.x, to.y}); break;
+                case kQuad: out.insert(out.end(), {double(kQuad), s.v[0], s.v[1], to.x, to.y}); break;
+                case kConic: out.insert(out.end(), {double(kConic), s.v[0], s.v[1], to.x, to.y, s.v[4]}); break;
+                default: out.insert(out.end(), {double(kCubic), s.v[2], s.v[3], s.v[0], s.v[1], to.x, to.y}); break;
+            }
+        }
+        if (c.closed) out.push_back(double(kClose));
+    }
+    return out;
+}
+
 /// op, rule, then path A, path B and parameters, each counted: as bezzle.mjs's pathOp.
 std::vector<double> pathOp(const double* v, size_t n) {
     std::vector<double> out;
@@ -168,7 +276,7 @@ std::vector<double> pathOp(const double* v, size_t n) {
         R = skpathutils::FillPathWithPaint(A, paint);
     }
     if (R) writePath(*R, out);
-    return out;
+    return op <= 5 ? wound(out) : out;
 }
 
 // MARK: Pictures

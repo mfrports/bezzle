@@ -132,7 +132,7 @@ extension WindowsCore {
         next.viewport = old.viewport
         next.keepMasks(since: old)
         next.reconcileComponents()
-        next.fitGroups(since: old)
+        next.fitGroups(since: old, taking: true)
         // Artboards nobody changed stay as they were, sharing their storage.
         var kept: [UUID: Node] = [:]
         for n in old.nodes { kept[n.id] = n }

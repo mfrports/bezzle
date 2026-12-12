@@ -294,10 +294,13 @@ final class Inspector {
         } else if ids.count == 1, let cell = gridCellCard(ids[0], board: board) {
             cards.children.append(cell)
         }
+        if let combined = combinedCard(ids, board: board) { cards.children.append(combined) }
         if let mask = maskCard(ids, board: board) { cards.children.append(mask) }
         // A picture made shapes, while the design remembers the picture.
         if let vector = vectorCard(ids, board: board) { cards.children.append(vector) }
-        if kinds == ["path"] { cards.children.append(pathCard(layers, board: board)) }
+        if kinds == ["path"], !layers.contains(where: { $0.combine != nil }) { cards.children.append(pathCard(layers, board: board)) }
+        // One of the shapes combined has a place and an outline; the looks are what they make's.
+        guard !WindowsCore.areParts(ids) else { return }
         for look in lookCards(ids, board: board, kinds: kinds) { cards.children.append(look) }
     }
 

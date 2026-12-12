@@ -262,7 +262,7 @@ import Foundation
     }
 
     static func ungroup(_ ids: [UUID], in doc: inout BezzleDocument) -> [UUID] {
-        doc.ungroup(ids.filter { doc.node($0).map { $0.isGroup && !$0.isRepeatGrid } == true })
+        doc.ungroup(ids.filter { doc.node($0).map { $0.wraps && !$0.isRepeatGrid } == true })
     }
 
     static func broken(_ deck: Node) -> Set<Int> { Deck.broken(deck) }

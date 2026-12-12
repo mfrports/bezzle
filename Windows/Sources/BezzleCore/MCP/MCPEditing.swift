@@ -94,7 +94,7 @@ extension MCPTools {
         if let ref = try args.string("parent") {
             if ref.lowercased() != "canvas" {
                 let id = try Self.layer(ref, in: doc)
-                guard doc.node(id)?.isContainer == true else { throw MCPError("Layers go on an artboard, into a group, or on the canvas: \(doc.node(id)?.name ?? ref) is none of these.") }
+                guard doc.node(id)?.unfolds == true else { throw MCPError("Layers go on an artboard, into a group, or on the canvas: \(doc.node(id)?.name ?? ref) is none of these.") }
                 parent = id
             }
         } else {
@@ -110,6 +110,7 @@ extension MCPTools {
         for spec in specs {
             made.append(try Self.make(spec, parentSize: parentSize, boardSize: defaultBoard, names: &names, warnings: &warnings, nextBoard: &nextBoard))
         }
+        if let parent, doc.node(parent)?.isCombined == true, !made.allSatisfy(\.isShape) { throw MCPError("Only shapes go in with combined shapes.") }
 
         try change(store, made.count == 1 ? made[0].kind.adding : "Add Layers") { doc in
             let path = parent.flatMap { doc.path(of: $0) }
@@ -355,7 +356,9 @@ extension MCPTools {
         var target: UUID?
         if let parentRef, parentRef.lowercased() != "canvas" {
             target = try Self.layer(parentRef, in: store.doc)
-            guard store.doc.node(target!)?.isContainer == true else { throw MCPError("Layers go on an artboard, into a group, or on the canvas.") }
+            let holder = store.doc.node(target!)
+            guard holder?.unfolds == true else { throw MCPError("Layers go on an artboard, into a group, or on the canvas.") }
+            guard holder?.isCombined != true || ids.allSatisfy({ store.doc.node($0)?.isShape == true }) else { throw MCPError("Only shapes go in with combined shapes.") }
         }
         try change(store, "Move Layer") { doc in
             for (k, id) in ids.enumerated() {
@@ -397,10 +400,10 @@ extension MCPTools {
     func ungroupLayers(_ args: Arguments) async throws -> [Content] {
         let store = try await store(args)
         let ids = try Self.layers(args, in: store)
-        guard ids.allSatisfy({ store.doc.node($0)?.isGroup == true }) else { throw MCPError("Only groups can be ungrouped.") }
+        guard ids.allSatisfy({ store.doc.node($0)?.wraps == true }) else { throw MCPError("Only groups and combined shapes can be ungrouped.") }
         var freed: [UUID] = []
         var warnings: [String] = []
-        for group in ids.compactMap({ store.doc.node($0) }) {
+        for group in ids.compactMap({ store.doc.node($0) }) where group.isGroup {
             if group.mask?.isEmpty == false { warnings.append("\(group.name)'s mask went with it.") }
             if group.opacity != 1 || group.blend != nil || group.blur != nil || !group.shadows.isEmpty {
                 warnings.append("\(group.name)'s opacity, blend, blur and shadow went with it.")
@@ -518,9 +521,17 @@ extension MCPTools {
         let ids = try Self.layers(args, in: store)
         let operation = try args.string("operation")?.lowercased() ?? ""
         guard ["union", "subtract", "intersect", "exclude"].contains(operation) else { throw MCPError("operation is union, subtract, intersect or exclude.") }
-        guard WindowsCore.canCombine(ids) else { throw MCPError("Combining takes two or more rectangles, ellipses and paths, none locked.") }
         MCPHost.shared.endEditing()
-        guard let made = WindowsCore.combine(ids, operation) else { throw MCPError("Nothing would be left of them, so nothing changed.") }
+        // Shapes combined already are combined this way instead.
+        if !WindowsCore.canCombine(ids), let made = WindowsCore.combination(ids), !made.locked {
+            guard made.way != operation else { throw MCPError("Nothing changed: they are combined so already, or nothing would be left of them.") }
+            WindowsCore.recombine(ids, operation)
+            MCPHost.shared.edited()
+            store.selection = ids
+            return described(ids, in: store, full: true)
+        }
+        guard WindowsCore.canCombine(ids) else { throw MCPError("Combining takes two or more rectangles, ellipses and paths, none locked, or shapes combined already.") }
+        guard let made = WindowsCore.combine(ids, operation) else { throw MCPError("Nothing changed: they are combined so already, or nothing would be left of them.") }
         MCPHost.shared.edited()
         store.selection = [made]
         return described([made], in: store, full: true)
