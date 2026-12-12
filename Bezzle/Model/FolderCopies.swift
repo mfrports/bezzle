@@ -1,5 +1,8 @@
 import Foundation
 
+// Not in the browser's core, which keeps no folders and leaves the link out (RelayRooms.swift).
+#if !os(WASI)
+
 /// Copies of a design that a sync service made beside it (iCloud Drive, Google Drive and the like),
 /// as such a service keeps a design written on two computers at once: "Poster 2", as iCloud Drive
 /// names them, or "Poster (1)". Everyone's changes are files of their own in a design
@@ -263,3 +266,5 @@ nonisolated extension FolderShare {
         (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles])) ?? []
     }
 }
+
+#endif
